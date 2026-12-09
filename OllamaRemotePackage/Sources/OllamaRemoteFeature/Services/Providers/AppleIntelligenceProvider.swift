@@ -90,12 +90,19 @@ public actor AppleIntelligenceProvider: LLMProvider {
                     // Stream the response
                     let stream = session.streamResponse(to: prompt)
 
-                    for try await partial in stream {
+                    // Each snapshot carries the full text generated so far, so
+                    // forward only the newly generated suffix as the delta.
+                    // (Using String(describing:) on the snapshot produced a debug
+                    // description with escaped "\n" sequences — issue #14.)
+                    var emitted = ""
+                    for try await snapshot in stream {
                         try Task.checkCancellation()
 
-                        // Extract the text content from the partial response
-                        let text = String(describing: partial)
-                        continuation.yield(StreamChunk(delta: text, isFinished: false, usage: nil))
+                        let delta = Self.delta(from: emitted, to: snapshot.content)
+                        emitted = snapshot.content
+                        if !delta.isEmpty {
+                            continuation.yield(StreamChunk(delta: delta, isFinished: false, usage: nil))
+                        }
                     }
 
                     // Send final chunk
@@ -123,6 +130,18 @@ public actor AppleIntelligenceProvider: LLMProvider {
     }
 
     // MARK: - Private Methods
+
+    /// Returns the text in `current` that was not yet present in `previous`.
+    /// Snapshots are cumulative; if the model ever rewrites earlier text the
+    /// change cannot be expressed as an append, so nothing new is emitted.
+    static func delta(from previous: String, to current: String) -> String {
+        // Compare by Unicode scalars so a combining character that merges with
+        // the previous grapheme at the boundary is still treated as an append.
+        let previousScalars = previous.unicodeScalars
+        let currentScalars = current.unicodeScalars
+        guard currentScalars.starts(with: previousScalars) else { return "" }
+        return String(String.UnicodeScalarView(currentScalars.dropFirst(previousScalars.count)))
+    }
 
     private func buildPrompt(from messages: [ChatRequest.ChatMessage]) -> String {
         // Combine user and assistant messages into a conversation

@@ -7,10 +7,21 @@ public actor HTTPClient {
     private let decoder = JSONDecoder()
     private let encoder = JSONEncoder()
 
+    /// Idle timeout for ordinary requests (time allowed between received bytes).
+    public static let defaultRequestTimeout: TimeInterval = 60
+
+    /// Idle timeout for streamed chat responses. Local models can take several
+    /// minutes to load into memory before the first token arrives (issue #11).
+    public static let streamingIdleTimeout: TimeInterval = 600
+
+    /// Upper bound on the total duration of any single request. This used to be
+    /// 5 minutes, which cut off long generations from slower local servers.
+    public static let maximumResourceDuration: TimeInterval = 60 * 60
+
     public init(configuration: URLSessionConfiguration = .default) {
         let config = configuration
-        config.timeoutIntervalForRequest = 60
-        config.timeoutIntervalForResource = 300
+        config.timeoutIntervalForRequest = Self.defaultRequestTimeout
+        config.timeoutIntervalForResource = Self.maximumResourceDuration
         self.session = URLSession(configuration: config)
     }
 
@@ -46,15 +57,17 @@ public actor HTTPClient {
     public func streamNDJSON<B: Encodable>(
         url: URL,
         body: B,
-        headers: [String: String] = [:]
+        headers: [String: String] = [:],
+        requestTimeout: TimeInterval = HTTPClient.streamingIdleTimeout
     ) -> AsyncThrowingStream<Data, Error> {
         AsyncThrowingStream { continuation in
-            Task {
+            let task = Task {
                 do {
                     var request = URLRequest(url: url)
                     request.httpMethod = "POST"
                     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
                     headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
+                    request.timeoutInterval = requestTimeout
                     request.httpBody = try encoder.encode(body)
 
                     let (bytes, response) = try await session.bytes(for: request)
@@ -70,6 +83,11 @@ public actor HTTPClient {
                 } catch {
                     continuation.finish(throwing: error)
                 }
+            }
+            // Stop the network request (and server-side generation) when the
+            // consumer cancels, instead of letting it run to completion.
+            continuation.onTermination = { @Sendable _ in
+                task.cancel()
             }
         }
     }

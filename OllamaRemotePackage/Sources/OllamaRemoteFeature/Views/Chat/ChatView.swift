@@ -117,7 +117,8 @@ public struct ChatView: View {
             content: pending,
             in: conversation,
             using: config,
-            model: modelId
+            model: modelId,
+            systemPrompt: appState.systemPrompt
         ) { _ in }
     }
 
@@ -357,7 +358,8 @@ public struct ChatView: View {
                 content: content,
                 in: conversation,
                 using: config,
-                model: modelId
+                model: modelId,
+                systemPrompt: appState.systemPrompt
             ) { _ in }
 
             // Generate follow-up questions after response completes

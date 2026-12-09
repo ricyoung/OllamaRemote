@@ -20,6 +20,8 @@ public final class AppState {
     public var defaultModelIds: [String: String] = [:] // providerId -> modelId
     public var configuredProviderIds: Set<String> = [] // providers with API keys set
     public var showInspector: Bool = false // iPad inspector panel
+    public var systemPrompt: String = "" // Sent with every chat; empty = none
+    public var keepScreenOn: Bool = false // Keep display awake while app is open
 
     private let settingsStore: SettingsStore
     private let providerFactory: ProviderFactory
@@ -74,6 +76,9 @@ public final class AppState {
         autoDeleteDays = settingsStore.loadAutoDeleteDays()
         defaultModelIds = settingsStore.loadDefaultModelIds()
         configuredProviderIds = settingsStore.loadConfiguredProviderIds()
+        systemPrompt = settingsStore.loadSystemPrompt()
+        keepScreenOn = settingsStore.loadKeepScreenOn()
+        ScreenAwakeService.shared.keepAwakeWhileOpen = keepScreenOn
     }
 
     public func loadConfigurations() {
@@ -172,6 +177,17 @@ public final class AppState {
     public func setAutoDeleteDays(_ days: Int) {
         autoDeleteDays = max(0, days)
         settingsStore.saveAutoDeleteDays(autoDeleteDays)
+    }
+
+    public func setSystemPrompt(_ prompt: String) {
+        systemPrompt = prompt
+        settingsStore.saveSystemPrompt(prompt)
+    }
+
+    public func setKeepScreenOn(_ enabled: Bool) {
+        keepScreenOn = enabled
+        settingsStore.saveKeepScreenOn(enabled)
+        ScreenAwakeService.shared.keepAwakeWhileOpen = enabled
     }
 
     // MARK: - Default Model per Provider

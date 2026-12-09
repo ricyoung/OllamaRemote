@@ -17,6 +17,8 @@ public final class SettingsStore: @unchecked Sendable {
         static let autoDeleteDays = "autoDeleteDays"
         static let defaultModelIds = "defaultModelIds"
         static let configuredProviderIds = "configuredProviderIds"
+        static let systemPrompt = "systemPrompt"
+        static let keepScreenOn = "keepScreenOn"
     }
 
     private init() {}
@@ -121,6 +123,26 @@ public final class SettingsStore: @unchecked Sendable {
 
     public func saveAutoDeleteDays(_ days: Int) {
         defaults.set(days, forKey: Keys.autoDeleteDays)
+    }
+
+    // MARK: - System Prompt
+
+    public func loadSystemPrompt() -> String {
+        defaults.string(forKey: Keys.systemPrompt) ?? ""
+    }
+
+    public func saveSystemPrompt(_ prompt: String) {
+        defaults.set(prompt, forKey: Keys.systemPrompt)
+    }
+
+    // MARK: - Keep Screen On
+
+    public func loadKeepScreenOn() -> Bool {
+        defaults.bool(forKey: Keys.keepScreenOn) // Defaults to false
+    }
+
+    public func saveKeepScreenOn(_ enabled: Bool) {
+        defaults.set(enabled, forKey: Keys.keepScreenOn)
     }
 
     // MARK: - Default Model per Provider

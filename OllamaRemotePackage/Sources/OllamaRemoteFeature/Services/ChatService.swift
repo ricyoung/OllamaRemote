@@ -8,10 +8,37 @@ public final class ChatService {
     public private(set) var error: Error?
 
     private let providerFactory: ProviderFactory
+    private let screenAwake: ScreenAwakeService
     private var currentStreamTask: Task<Void, Never>?
 
-    public init(providerFactory: ProviderFactory = .shared) {
+    public init(
+        providerFactory: ProviderFactory = .shared,
+        screenAwake: ScreenAwakeService = .shared
+    ) {
         self.providerFactory = providerFactory
+        self.screenAwake = screenAwake
+    }
+
+    /// Builds the message list sent to the provider. A non-empty system prompt
+    /// is sent as a leading "system" message, which HTTP providers (Ollama,
+    /// OpenRouter, OpenClaw) understand. On-device providers read
+    /// `ChatRequest.systemPrompt` instead and ignore the "system" role.
+    nonisolated static func buildMessages(
+        history: [ChatRequest.ChatMessage],
+        systemPrompt: String?
+    ) -> [ChatRequest.ChatMessage] {
+        guard let prompt = normalizedSystemPrompt(systemPrompt) else {
+            return history
+        }
+        return [ChatRequest.ChatMessage(role: "system", content: prompt)] + history
+    }
+
+    nonisolated static func normalizedSystemPrompt(_ systemPrompt: String?) -> String? {
+        guard let trimmed = systemPrompt?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty else {
+            return nil
+        }
+        return trimmed
     }
 
     public func sendMessage(
@@ -19,6 +46,7 @@ public final class ChatService {
         in conversation: Conversation,
         using configuration: AnyProviderConfiguration,
         model: String,
+        systemPrompt: String? = nil,
         onChunk: @escaping (String) -> Void
     ) async {
         isStreaming = true
@@ -35,20 +63,24 @@ public final class ChatService {
 
         let provider = providerFactory.provider(for: configuration)
 
-        let chatMessages = conversation.sortedMessages
+        let history = conversation.sortedMessages
             .filter { $0.id != assistantMessage.id }
             .map { ChatRequest.ChatMessage(role: $0.role.rawValue, content: $0.content) }
 
         let request = ChatRequest(
             model: model,
-            messages: chatMessages,
+            messages: Self.buildMessages(history: history, systemPrompt: systemPrompt),
             stream: true,
             temperature: nil,
             maxTokens: nil,
-            systemPrompt: nil
+            systemPrompt: Self.normalizedSystemPrompt(systemPrompt)
         )
 
+        let screenAwake = self.screenAwake
+        screenAwake.beginGeneration()
+
         currentStreamTask = Task {
+            defer { screenAwake.endGeneration() }
             do {
                 var fullContent = ""
                 for try await chunk in await provider.chatStream(request: request) {
