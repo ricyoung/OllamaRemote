@@ -14,7 +14,10 @@ A modern iOS/iPadOS client for interacting with Large Language Models (LLMs) acr
 - **Local Ollama** - Connect to Ollama running on your local network (IP:port)
 - **Ollama Cloud** - Connect to Ollama's cloud service with API key
 - **OpenRouter** - Access 200+ models including free tiers from OpenAI, Anthropic, Google, Meta, and more
-- **On-Device** *(Coming Soon)* - Run Core ML models locally using Apple's Neural Engine
+- **On-Device (MLX)** - Run models privately on your iPhone or iPad, including PrismML's 1-bit and ternary Bonsai models
+- **Apple Intelligence** - Use Apple's on-device model on supported devices
+- **OpenClaw** - Connect to an OpenClaw gateway
+- **Choose a Model** - A guided picker that recommends a model for your device and budget
 
 ### Chat Experience
 - **Streaming Responses** - Real-time token streaming for responsive conversations
@@ -44,17 +47,23 @@ A modern iOS/iPadOS client for interacting with Large Language Models (LLMs) acr
 - **Keychain Storage** - API keys stored securely in iOS Keychain
 - **No Telemetry** - Your conversations stay on your device
 
-## On-Device Models (Coming Soon)
+## On-Device Models
 
-> **Note:** On-device inference with Core ML and Neural Engine is coming in a future update. The models listed below will be available for download once this feature is released.
+On-device models run entirely on your iPhone or iPad with [MLX](https://github.com/ml-explore/mlx-swift). Models that need more memory than your device has are greyed out.
 
-### Planned Core ML Models (Neural Engine)
-| Model | Size | Parameters |
-|-------|------|------------|
-| Apple OpenELM 270M | 270 MB | 270M |
-| Apple OpenELM 450M | 450 MB | 450M |
-| Apple OpenELM 1.1B | 1.1 GB | 1.1B |
-| SmolLM 135M (Fastest) | 135 MB | 135M |
+### Bonsai (PrismML, 1-bit and ternary)
+| Model | Download | Minimum device memory |
+|-------|----------|-----------------------|
+| Bonsai 1.7B (1-bit) | 290 MB | 4 GB |
+| Bonsai 4B (1-bit) | 640 MB | 4 GB |
+| Bonsai 8B (1-bit) | 1.3 GB | 6 GB |
+| Ternary Bonsai 2 4B | 1.95 GB | 6 GB |
+| Ternary Bonsai 2 9B | 3.6 GB | 8 GB |
+| Bonsai 27B (1-bit) | 5.2 GB | 12 GB |
+
+Standard 4-bit models from mlx-community (Qwen3, Gemma 3, SmolLM2, Ministral) are also available.
+
+> Upgrading to 2.1: on-device models downloaded with earlier versions need to be downloaded once more.
 
 ## Screenshots
 
