@@ -1,5 +1,5 @@
 import Foundation
-import MLXLMCommon
+import os
 
 @Observable
 @MainActor
@@ -11,16 +11,22 @@ public final class LocalModelManager {
     public private(set) var downloadedModels: Set<String> = []
 
     private let downloadedModelsKey = "downloadedMLXModels"
+    private var downloadTasks: [String: Task<Void, Error>] = [:]
+    private let logger = Logger(subsystem: "com.ollamaremote.app", category: "LocalModels")
 
     private init() {
         loadDownloadedModels()
+        removeLegacyCaches()
     }
 
     public func isModelDownloaded(_ model: LocalModel) -> Bool {
         downloadedModels.contains(model.id)
     }
 
-    /// Download an MLX model from HuggingFace
+    /// Download an MLX model's files from Hugging Face.
+    ///
+    /// Only fetches files; the model is loaded into memory the first time it is used
+    /// in a chat. Throws `CancellationError` when `cancelDownload(for:)` stops it.
     public func downloadModel(_ model: LocalModel) async throws {
         guard model.format == .mlx else {
             throw LocalModelError.unsupportedFormat("Only MLX format models can be downloaded")
@@ -34,60 +40,51 @@ public final class LocalModelManager {
 
         downloadingModels.insert(model.id)
         downloadProgress[model.id] = 0
-
-        do {
-            // Use MLX's built-in model loading which handles HuggingFace downloads
-            // This downloads and caches the model
-            _ = try await loadModelContainer(id: huggingFaceId) { [weak self] progress in
-                Task { @MainActor [weak self] in
-                    self?.downloadProgress[model.id] = progress.fractionCompleted
-                }
-            }
-
-            // Mark as downloaded
-            downloadedModels.insert(model.id)
-            saveDownloadedModels()
-
-        } catch {
+        defer {
             downloadingModels.remove(model.id)
             downloadProgress.removeValue(forKey: model.id)
-            throw error
+            downloadTasks.removeValue(forKey: model.id)
         }
 
-        downloadingModels.remove(model.id)
-        downloadProgress.removeValue(forKey: model.id)
+        let modelId = model.id
+        let task = Task {
+            try await MLXHub.download(huggingFaceId: huggingFaceId) { progress in
+                Task { @MainActor [weak self] in
+                    self?.downloadProgress[modelId] = progress.fractionCompleted
+                }
+            }
+            // A cancelled download can return without throwing; never record it as done.
+            try Task.checkCancellation()
+        }
+        downloadTasks[model.id] = task
+        try await task.value
+
+        downloadedModels.insert(model.id)
+        saveDownloadedModels()
     }
 
     public func cancelDownload(for model: LocalModel) {
-        // MLX doesn't support download cancellation directly
-        // Just update the UI state
-        downloadingModels.remove(model.id)
-        downloadProgress.removeValue(forKey: model.id)
+        downloadTasks[model.id]?.cancel()
     }
 
     public func deleteModel(_ model: LocalModel) throws {
-        // For MLX models, we need to clear the cache
-        // The MLX library caches models in its own directory
-        // For now, just mark as not downloaded - user can clear app cache if needed
         downloadedModels.remove(model.id)
         saveDownloadedModels()
 
-        // Try to find and delete the cached model directory
-        if let huggingFaceId = model.huggingFaceId {
-            tryDeleteMLXCache(for: huggingFaceId)
-        }
+        guard let huggingFaceId = model.huggingFaceId,
+              let directory = MLXHub.cacheDirectory(for: huggingFaceId),
+              FileManager.default.fileExists(atPath: directory.path)
+        else { return }
+        try FileManager.default.removeItem(at: directory)
     }
 
-    private func tryDeleteMLXCache(for huggingFaceId: String) {
-        // MLX caches models in Library/Caches/huggingface/hub/
-        let cacheDir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        let hubDir = cacheDir.appendingPathComponent("huggingface/hub")
-
-        // The model ID is converted to a directory format (e.g., mlx-community/SmolLM becomes models--mlx-community--SmolLM)
-        let sanitizedId = huggingFaceId.replacingOccurrences(of: "/", with: "--")
-        let modelDir = hubDir.appendingPathComponent("models--\(sanitizedId)")
-
-        try? FileManager.default.removeItem(at: modelDir)
+    /// Bytes the model's files take on disk, or nil when it is not downloaded.
+    public func diskUsage(of model: LocalModel) -> Int64? {
+        guard downloadedModels.contains(model.id),
+              let huggingFaceId = model.huggingFaceId,
+              let directory = MLXHub.cacheDirectory(for: huggingFaceId)
+        else { return nil }
+        return Self.allocatedSize(of: directory)
     }
 
     public func modelSize(_ model: LocalModel) -> String? {
@@ -96,13 +93,63 @@ public final class LocalModelManager {
     }
 
     private func loadDownloadedModels() {
-        if let savedModels = UserDefaults.standard.stringArray(forKey: downloadedModelsKey) {
-            downloadedModels = Set(savedModels)
+        guard let savedModels = UserDefaults.standard.stringArray(forKey: downloadedModelsKey) else {
+            return
+        }
+        // Keep only models whose files are in the current cache. Ids downloaded by an
+        // older build live in the legacy cache, which the current loader cannot read,
+        // so they must be downloaded again.
+        let present = savedModels.filter { id in
+            guard let model = LocalModel.availableModels.first(where: { $0.id == id }),
+                  let huggingFaceId = model.huggingFaceId,
+                  let directory = MLXHub.cacheDirectory(for: huggingFaceId)
+            else { return false }
+            return FileManager.default.fileExists(atPath: directory.path)
+        }
+        downloadedModels = Set(present)
+        if present.count != savedModels.count {
+            logger.info("Dropped \(savedModels.count - present.count) model(s) missing from the model cache")
+            saveDownloadedModels()
+        }
+    }
+
+    /// Deletes model copies written by mlx-swift-lm 2.x, which the 3.x loader ignores.
+    private func removeLegacyCaches() {
+        for model in LocalModel.availableModels {
+            guard let huggingFaceId = model.huggingFaceId else { continue }
+            let legacy = MLXHub.legacyCacheDirectory(for: huggingFaceId)
+            guard FileManager.default.fileExists(atPath: legacy.path) else { continue }
+            do {
+                try FileManager.default.removeItem(at: legacy)
+                logger.info("Removed legacy model cache for \(huggingFaceId, privacy: .public)")
+            } catch {
+                logger.error("Could not remove legacy model cache for \(huggingFaceId, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            }
         }
     }
 
     private func saveDownloadedModels() {
         UserDefaults.standard.set(Array(downloadedModels), forKey: downloadedModelsKey)
+    }
+
+    /// Sum of allocated file sizes under `directory`. Hub snapshots are symlinks to
+    /// blobs in the same repository directory, so symlinks are skipped to avoid
+    /// counting files twice.
+    private static func allocatedSize(of directory: URL) -> Int64 {
+        let keys: [URLResourceKey] = [.isSymbolicLinkKey, .isRegularFileKey, .totalFileAllocatedSizeKey]
+        guard let enumerator = FileManager.default.enumerator(
+            at: directory, includingPropertiesForKeys: keys
+        ) else { return 0 }
+
+        var total: Int64 = 0
+        for case let url as URL in enumerator {
+            guard let values = try? url.resourceValues(forKeys: Set(keys)),
+                  values.isSymbolicLink != true,
+                  values.isRegularFile == true
+            else { continue }
+            total += Int64(values.totalFileAllocatedSize ?? 0)
+        }
+        return total
     }
 }
 
