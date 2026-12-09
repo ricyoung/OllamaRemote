@@ -2,7 +2,7 @@
 
 A modern iOS/iPadOS client for interacting with Large Language Models (LLMs) across multiple providers.
 
-**Version:** 2.0
+**Version:** 2.1
 **Platform:** iOS 18+ / iPadOS 18+
 **License:** GPL-3.0
 **Developer:** [Richard Young](https://deepneuro.ai/richard)
@@ -32,6 +32,8 @@ A modern iOS/iPadOS client for interacting with Large Language Models (LLMs) acr
 - **Haptic Feedback** - Tactile feedback for actions (toggleable)
 - **Copy Messages** - One-tap copy for AI responses
 - **Quick Start** - Start new conversations directly from the main screen
+- **System Prompt** - Set custom instructions that are sent with every chat (Settings → System Prompt)
+- **Keep Screen On** - The screen stays awake while a response is generating, or whenever the app is open if you turn it on in Settings
 
 ### iPad Keyboard Shortcuts
 - `⌘ + Return` - Send message

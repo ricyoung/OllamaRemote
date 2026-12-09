@@ -115,10 +115,34 @@ public struct SettingsView: View {
                     .background(Color(.systemGray5))
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                 }
+
+                Toggle("Keep Screen On", isOn: Binding(
+                    get: { appState.keepScreenOn },
+                    set: { appState.setKeepScreenOn($0) }
+                ))
+                .accessibilityHint("Prevents the screen from dimming or locking while the app is open")
             } header: {
                 Text("Display")
             } footer: {
-                Text("Adjusts the size of chat message text.")
+                Text("Text size adjusts chat message text. The screen always stays on while a response is generating; turn on Keep Screen On to keep it awake whenever the app is open.")
+            }
+
+            Section {
+                TextField(
+                    "e.g. You are a concise assistant. Answer in English.",
+                    text: Binding(
+                        get: { appState.systemPrompt },
+                        set: { appState.setSystemPrompt($0) }
+                    ),
+                    axis: .vertical
+                )
+                .lineLimit(3...8)
+                .accessibilityLabel("System Prompt")
+                .accessibilityIdentifier("systemPromptField")
+            } header: {
+                Text("System Prompt")
+            } footer: {
+                Text("Sent with every message to all providers. Leave empty to use each model's default behavior.")
             }
 
             Section {
@@ -202,7 +226,7 @@ public struct SettingsView: View {
                 HStack {
                     Text("Version")
                     Spacer()
-                    Text("2.0")
+                    Text(appVersion)
                         .foregroundStyle(.secondary)
                 }
                 .contentShape(Rectangle())
@@ -378,6 +402,13 @@ public struct SettingsView: View {
         case 2: return "A⁺²"
         default: return "A"
         }
+    }
+
+    private var appVersion: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "—"
+        guard let build = info?["CFBundleVersion"] as? String else { return version }
+        return "\(version) (\(build))"
     }
 
     private var autoDeleteLabel: String {
