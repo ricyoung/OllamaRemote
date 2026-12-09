@@ -8,6 +8,7 @@ public struct SettingsView: View {
     @State private var showClearConfirmation = false
     @AppStorage("diagnosticsUnlocked") private var diagnosticsUnlocked = false
     @State private var versionTapCount = 0
+    @State private var showModelPicker = false
 
     public init() {}
 
@@ -40,6 +41,19 @@ public struct SettingsView: View {
                     }
                     .padding(.vertical, 4)
                 }
+            }
+
+            Section {
+                Button {
+                    showModelPicker = true
+                } label: {
+                    Label("Choose a Model", systemImage: "cpu")
+                }
+            } footer: {
+                Text("Apple Intelligence, models on this iPhone, or free cloud models.")
+            }
+            .sheet(isPresented: $showModelPicker) {
+                ModelPickerView()
             }
 
             Section("Providers") {

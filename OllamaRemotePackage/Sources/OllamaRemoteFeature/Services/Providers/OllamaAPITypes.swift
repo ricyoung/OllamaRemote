@@ -150,10 +150,16 @@ struct OpenRouterModelsResponse: Decodable {
         let name: String?
         let context_length: Int?
         let pricing: Pricing?
+        let architecture: Architecture?
 
         struct Pricing: Decodable {
             let prompt: String?
             let completion: String?
+        }
+
+        struct Architecture: Decodable {
+            let input_modalities: [String]?
+            let output_modalities: [String]?
         }
 
         var isFree: Bool {
@@ -161,6 +167,27 @@ struct OpenRouterModelsResponse: Decodable {
             let promptCost = Double(pricing.prompt ?? "1") ?? 1
             let completionCost = Double(pricing.completion ?? "1") ?? 1
             return promptCost == 0 && completionCost == 0
+        }
+
+        /// Whether the model replies with text. Music and image generators also
+        /// appear in the catalog but cannot hold a chat.
+        var producesText: Bool {
+            architecture?.output_modalities?.contains("text") ?? true
+        }
+
+        /// The model as a picker entry, or nil when it cannot chat.
+        var cloudPick: CloudModelPick? {
+            guard producesText else { return nil }
+            // Prices are USD per token; the picker shows them per million tokens.
+            let perMillion = { (price: String?) in price.flatMap(Double.init).map { $0 * 1_000_000 } }
+            return CloudModelPick(
+                id: id,
+                name: name ?? id,
+                isFree: isFree,
+                acceptsImages: architecture?.input_modalities?.contains("image") ?? false,
+                inputPricePerMillion: isFree ? nil : perMillion(pricing?.prompt),
+                outputPricePerMillion: isFree ? nil : perMillion(pricing?.completion)
+            )
         }
     }
 }
