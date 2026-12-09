@@ -4,21 +4,22 @@ public struct LocalModelsView: View {
     @State private var modelManager = LocalModelManager.shared
     @State private var showDeleteConfirmation = false
     @State private var modelToDelete: LocalModel?
-    @State private var downloadError: String?
+    @State private var errorMessage: String?
 
     public init() {}
 
     public var body: some View {
         List {
             Section {
-                ForEach(LocalModel.mlxModels) { model in
-                    ModelRowView(
-                        model: model,
-                        modelManager: modelManager,
-                        onDownload: { await downloadModel(model) },
-                        onDelete: { confirmDelete(model) }
-                    )
-                }
+                modelRows(LocalModel.bonsaiModels)
+            } header: {
+                Label("Bonsai: 1-bit & Ternary Qwen", systemImage: "leaf.fill")
+            } footer: {
+                Text("Bonsai models from PrismML squeeze Qwen into 1-bit or ternary weights, so an 8B model fits in 1.3 GB.")
+            }
+
+            Section {
+                modelRows(LocalModel.standardModels)
             } header: {
                 Label("MLX Models (Apple Silicon)", systemImage: "bolt.fill")
             } footer: {
@@ -34,7 +35,6 @@ public struct LocalModelsView: View {
                             .foregroundStyle(.secondary)
                     }
 
-                    let totalSize = calculateTotalSize()
                     HStack {
                         Text("Total Size")
                         Spacer()
@@ -70,22 +70,37 @@ public struct LocalModelsView: View {
                 Text("Delete \(model.displayName)? This will free up storage space.")
             }
         }
-        .alert("Download Error", isPresented: .constant(downloadError != nil)) {
+        .alert("Local Models", isPresented: .constant(errorMessage != nil)) {
             Button("OK") {
-                downloadError = nil
+                errorMessage = nil
             }
         } message: {
-            if let error = downloadError {
-                Text(error)
+            if let errorMessage {
+                Text(errorMessage)
             }
+        }
+    }
+
+    private func modelRows(_ models: [LocalModel]) -> some View {
+        ForEach(models) { model in
+            ModelRowView(
+                model: model,
+                modelManager: modelManager,
+                onDownload: { await downloadModel(model) },
+                onDelete: { confirmDelete(model) }
+            )
         }
     }
 
     private func downloadModel(_ model: LocalModel) async {
         do {
             try await modelManager.downloadModel(model)
+        } catch is CancellationError {
+            // The user stopped the download; nothing to report.
+        } catch let error as URLError where error.code == .cancelled {
+            // Same, surfaced by URLSession.
         } catch {
-            downloadError = error.localizedDescription
+            errorMessage = "Download failed: \(error.localizedDescription)"
         }
     }
 
@@ -95,23 +110,18 @@ public struct LocalModelsView: View {
     }
 
     private func deleteModel(_ model: LocalModel) {
-        try? modelManager.deleteModel(model)
+        do {
+            try modelManager.deleteModel(model)
+        } catch {
+            errorMessage = "Could not delete \(model.displayName): \(error.localizedDescription)"
+        }
         modelToDelete = nil
     }
 
-    private func calculateTotalSize() -> String {
-        var totalBytes: Int64 = 0
-        let documentsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let modelsPath = documentsPath.appendingPathComponent("Models", isDirectory: true)
-
-        for model in LocalModel.availableModels where modelManager.downloadedModels.contains(model.id) {
-            let path = modelsPath.appendingPathComponent(model.filename)
-            if let attrs = try? FileManager.default.attributesOfItem(atPath: path.path),
-               let size = attrs[.size] as? Int64 {
-                totalBytes += size
-            }
-        }
-
+    private var totalSize: String {
+        let totalBytes = LocalModel.availableModels
+            .compactMap { modelManager.diskUsage(of: $0) }
+            .reduce(0, +)
         return ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)
     }
 }
@@ -140,19 +150,29 @@ struct ModelRowView: View {
                                     .foregroundStyle(.secondary)
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel("View \(model.displayName) on Hugging Face")
                         }
                     }
 
                     HStack(spacing: 8) {
-                        Text(model.parameters)
-                            .font(.caption)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(.tint.opacity(0.1), in: Capsule())
+                        badge(model.parameters)
+                        badge(model.quantization)
 
                         Text(model.size)
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                    }
+
+                    if let summary = model.summary {
+                        Text(summary)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if !model.fitsThisDevice {
+                        Label("Needs \(model.minimumDeviceMemoryGB) GB of RAM", systemImage: "memorychip")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
                     }
                 }
 
@@ -172,6 +192,14 @@ struct ModelRowView: View {
         .padding(.vertical, 4)
     }
 
+    private func badge(_ text: String) -> some View {
+        Text(text)
+            .font(.caption)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(.tint.opacity(0.1), in: Capsule())
+    }
+
     @ViewBuilder
     private var actionButton: some View {
         if modelManager.downloadingModels.contains(model.id) {
@@ -181,6 +209,7 @@ struct ModelRowView: View {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundStyle(.red)
             }
+            .accessibilityLabel("Cancel download of \(model.displayName)")
         } else if modelManager.downloadedModels.contains(model.id) {
             Menu {
                 if let url = model.huggingFaceURL {
@@ -222,6 +251,12 @@ struct ModelRowView: View {
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(.capsule)
             .controlSize(.small)
+            .disabled(!model.fitsThisDevice)
+            .accessibilityHint(
+                model.fitsThisDevice
+                    ? "Downloads \(model.size)"
+                    : "This device does not have enough memory for this model"
+            )
         }
     }
 }

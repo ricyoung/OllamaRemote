@@ -2,6 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Lets on-device models use more than iOS's default per-app memory limit
+	     (needed for the larger Bonsai and Gemma models). -->
+	<key>com.apple.developer.kernel.increased-memory-limit</key>
+	<true/>
+
 	<!-- Base entitlements - add your app's entitlements here -->
 	<!-- AI agents can safely modify this file to add capabilities -->
 	
