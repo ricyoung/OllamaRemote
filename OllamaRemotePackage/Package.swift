@@ -14,7 +14,7 @@ let package = Package(
         ),
     ],
     dependencies: [
-        .package(url: "https://github.com/LiYanan2004/MarkdownView.git", branch: "main"),
+        .package(url: "https://github.com/LiYanan2004/MarkdownView.git", from: "3.0.0"),
         .package(url: "https://github.com/ml-explore/mlx-swift-lm/", from: "2.29.0"),
     ],
     targets: [
