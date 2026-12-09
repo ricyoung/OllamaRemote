@@ -3,18 +3,38 @@
 ## 2.1
 
 ### App Store "What's New" (Suggested)
-- New: Custom system prompt. Give every conversation your own instructions from Settings.
-- New: The screen stays awake while a response is generating, and a Keep Screen On option keeps it awake whenever the app is open.
-- Fixed: Apple Intelligence responses showed "\n" instead of line breaks.
-- Fixed: Long or slow responses from Local Ollama no longer time out after 5 minutes, and large models get more time to load before the first token.
-- Stopping a response now also stops generation on your Ollama server.
-- The version number in Settings now comes from the app build.
+New
+- Choose a Model: a new screen that helps you pick a model. It suggests Apple Intelligence, an on-device model sized for your device, free OpenRouter models, and a few paid picks that each ask before you use them.
+- Bonsai on-device models: 1-bit and ternary models from 1.7B to 27B that run privately on your iPhone or iPad. Models too large for your device are greyed out.
+- Custom system prompt: give every conversation your own instructions from Settings.
+- The screen stays awake while a reply is being written, and a new Keep Screen On option keeps it awake whenever the app is open.
+
+Improved
+- On-device chats now remember the whole conversation, not just your last message, and replies can be longer.
+- Downloading an on-device model can now be cancelled, and Delete frees the space.
+
+Fixed
+- Apple Intelligence replies showed "\n" instead of line breaks.
+- Long or slow replies from Local Ollama no longer time out after 5 minutes, and large models get more time to load.
+- Stopping a reply now also stops generation on your Ollama server.
+
+Please note: because the on-device engine was upgraded, any on-device models you downloaded before 2.1 need to be downloaded once more.
 
 ### Issues Addressed
 - #8 System prompt
 - #11 Local Ollama times out on queries that work on the server
 - #14 Newline rendering (Apple Intelligence)
 - #20 Keep screen on while open
+- On-device (MLX) chats only sent the last message, with no conversation history
+
+### Known Trade-offs
+- #3 (don't re-download models between updates): 2.1 needs one re-download because mlx-swift-lm 3.x cannot read the 2.x cache. Old caches are deleted at launch to free the space. Future updates on 3.x keep models in place.
+- Paid OpenRouter picks and prices in `ModelRecommendations.swift` are hard-coded; review them each release.
+
+### Release Checklist
+- The increased-memory-limit entitlement must be enabled on the App ID. Xcode automatic signing normally handles this.
+- Archive with a release (non-beta) Xcode. App Store submissions built with beta Xcode are rejected.
+- On a real device, test a Bonsai download and chat, the Choose a Model screen for a new user, and Apple Intelligence line breaks.
 
 ## 2.0
 
