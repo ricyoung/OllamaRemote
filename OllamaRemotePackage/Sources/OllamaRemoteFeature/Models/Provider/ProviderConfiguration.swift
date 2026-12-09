@@ -71,6 +71,18 @@ public enum AnyProviderConfiguration: Codable, Identifiable, Sendable {
         }
     }
 
+    /// A copy with `isEnabled` set.
+    public func settingEnabled(_ enabled: Bool) -> AnyProviderConfiguration {
+        switch self {
+        case .local(var config): config.isEnabled = enabled; return .local(config)
+        case .cloud(var config): config.isEnabled = enabled; return .cloud(config)
+        case .openRouter(var config): config.isEnabled = enabled; return .openRouter(config)
+        case .openClaw(var config): config.isEnabled = enabled; return .openClaw(config)
+        case .onDevice(var config): config.isEnabled = enabled; return .onDevice(config)
+        case .appleIntelligence(var config): config.isEnabled = enabled; return .appleIntelligence(config)
+        }
+    }
+
     public var apiKeyReference: String? {
         switch self {
         case .local, .onDevice, .appleIntelligence: nil

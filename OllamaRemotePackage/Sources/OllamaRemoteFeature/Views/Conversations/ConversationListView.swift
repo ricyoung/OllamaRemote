@@ -12,6 +12,8 @@ public struct ConversationListView: View {
     @State private var conversationToRename: Conversation?
     @State private var renameText = ""
     @FocusState private var isQuickInputFocused: Bool
+    @State private var showModelPicker = false
+    @AppStorage("hasSeenModelPicker") private var hasSeenModelPicker = false
 
     private var filteredConversations: [Conversation] {
         if searchText.isEmpty {
@@ -91,6 +93,16 @@ public struct ConversationListView: View {
                 .keyboardShortcut(",", modifiers: .command)
             }
 
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    showModelPicker = true
+                } label: {
+                    Image(systemName: "cpu")
+                }
+                .accessibilityLabel("Choose a model")
+                .keyboardShortcut("m", modifiers: [.command, .shift])
+            }
+
             ToolbarItem(placement: .topBarTrailing) {
                 if !conversations.isEmpty {
                     EditButton()
@@ -98,9 +110,21 @@ public struct ConversationListView: View {
             }
         }
         .environment(\.editMode, $editMode)
+        .sheet(isPresented: $showModelPicker) {
+            ModelPickerView()
+        }
         .onAppear {
             cleanupOldConversations()
             StatsService.shared.recordActivity()
+        }
+        .task {
+            // Show the picker once to people who have not set anything up yet.
+            guard !hasSeenModelPicker else { return }
+            hasSeenModelPicker = true
+            if appState.configuredProviderIds.isEmpty,
+               LocalModelManager.shared.downloadedModels.isEmpty {
+                showModelPicker = true
+            }
         }
         .alert("Rename Conversation", isPresented: .init(
             get: { conversationToRename != nil },

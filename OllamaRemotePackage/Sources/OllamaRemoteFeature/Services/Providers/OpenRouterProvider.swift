@@ -42,6 +42,16 @@ public actor OpenRouterProvider: LLMProvider {
         return true
     }
 
+    /// OpenRouter's public model list. Needs no API key, so the model picker can
+    /// show what is free before the user signs up.
+    public static func publicCatalog(httpClient: HTTPClient = .shared) async throws -> [CloudModelPick] {
+        guard let url = URL(string: "https://openrouter.ai/api/v1/models") else {
+            throw ProviderError.invalidConfiguration
+        }
+        let response: OpenRouterModelsResponse = try await httpClient.get(url: url)
+        return response.data.compactMap(\.cloudPick)
+    }
+
     public func fetchModels() async throws -> [LLMModel] {
         let url = config.baseURL.appendingPathComponent("models")
         let headers = try await authHeaders()
@@ -61,13 +71,8 @@ public actor OpenRouterProvider: LLMProvider {
         let url = config.baseURL.appendingPathComponent("chat/completions")
         let headers = try await authHeaders()
 
-        var modelId = request.model
-        if config.preferFreeModels && !modelId.hasSuffix(":free") {
-            modelId += ":free"
-        }
-
         let body = OpenAIChatRequest(
-            model: modelId,
+            model: Self.routedModelId(request.model, freeOnly: config.preferFreeModels),
             messages: request.messages,
             stream: false,
             temperature: request.temperature,
@@ -94,13 +99,8 @@ public actor OpenRouterProvider: LLMProvider {
                     let url = config.baseURL.appendingPathComponent("chat/completions")
                     let headers = try await authHeaders()
 
-                    var modelId = request.model
-                    if config.preferFreeModels && !modelId.hasSuffix(":free") {
-                        modelId += ":free"
-                    }
-
                     let body = OpenAIChatRequest(
-                        model: modelId,
+                        model: Self.routedModelId(request.model, freeOnly: config.preferFreeModels),
                         messages: request.messages,
                         stream: true,
                         temperature: request.temperature,
@@ -147,5 +147,14 @@ public actor OpenRouterProvider: LLMProvider {
     public func cancelCurrentRequest() {
         currentTask?.cancel()
         currentTask = nil
+    }
+
+    /// The model id to send. In free-only mode a model is sent as its ":free"
+    /// variant; the "openrouter/free" auto-router is already free and has none.
+    static func routedModelId(_ modelId: String, freeOnly: Bool) -> String {
+        guard freeOnly, !modelId.hasSuffix(":free"), modelId != "openrouter/free" else {
+            return modelId
+        }
+        return modelId + ":free"
     }
 }

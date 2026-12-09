@@ -217,4 +217,63 @@ public final class AppState {
         configuredProviderIds.remove(providerId.uuidString)
         settingsStore.saveConfiguredProviderIds(configuredProviderIds)
     }
+
+    // MARK: - Model Picker
+
+    /// Chats with `modelId` on the first provider of `providerType` from now on:
+    /// enables that provider if needed, selects it, and saves the model as its default.
+    public func useModel(_ modelId: String, providerType: ProviderType) async throws {
+        guard let existing = providerConfigurations.first(where: { $0.type == providerType }) else {
+            throw ModelPickerError.providerMissing(providerType.displayName)
+        }
+        if !existing.isEnabled {
+            updateProviderConfiguration(existing.settingEnabled(true))
+        }
+        selectProvider(existing.id)
+        selectedModelId = modelId
+        setDefaultModel(modelId, for: existing.id)
+        await loadModels()
+    }
+
+    /// The OpenRouter provider's settings, if the app has one.
+    public var openRouterConfiguration: OpenRouterConfig? {
+        for config in providerConfigurations {
+            if case .openRouter(let openRouter) = config { return openRouter }
+        }
+        return nil
+    }
+
+    /// Stores an OpenRouter API key and marks the provider ready.
+    public func saveOpenRouterAPIKey(_ key: String) async throws {
+        guard let config = openRouterConfiguration else {
+            throw ModelPickerError.providerMissing(ProviderType.openRouter.displayName)
+        }
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw ModelPickerError.emptyAPIKey }
+        try await KeychainService.shared.store(key: config.apiKeyReference, value: trimmed)
+        markProviderConfigured(config.id)
+        providerFactory.clearCache()
+    }
+
+    /// Free-only mode routes every OpenRouter request to the model's free variant,
+    /// so it must be off to use a paid model.
+    public func setOpenRouterFreeOnly(_ freeOnly: Bool) {
+        guard var config = openRouterConfiguration, config.preferFreeModels != freeOnly else { return }
+        config.preferFreeModels = freeOnly
+        updateProviderConfiguration(.openRouter(config))
+    }
+}
+
+public enum ModelPickerError: LocalizedError {
+    case providerMissing(String)
+    case emptyAPIKey
+
+    public var errorDescription: String? {
+        switch self {
+        case .providerMissing(let name):
+            return "\(name) is not set up in this app."
+        case .emptyAPIKey:
+            return "Paste your OpenRouter API key first."
+        }
+    }
 }
