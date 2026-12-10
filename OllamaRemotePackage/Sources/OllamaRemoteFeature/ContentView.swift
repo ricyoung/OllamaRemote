@@ -5,22 +5,20 @@ public struct ContentView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var appState = AppState()
     @State private var showSplash = true
-    @State private var iPhonePath = NavigationPath()
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var preferredCompactColumn: NavigationSplitViewColumn = .sidebar
 
     public init() {}
 
     public var body: some View {
         ZStack {
-            Group {
-                if horizontalSizeClass == .regular {
-                    iPadLayout
-                } else {
-                    iPhoneLayout
-                }
-            }
-            .environment(appState)
-            .opacity(showSplash ? 0 : 1)
+            // One split view for every width. It collapses to a single column
+            // on narrow screens (iPhone, the Duo's cover screen, iPad Slide Over)
+            // and expands when the window widens. Keeping one view tree means a
+            // fold or unfold doesn't rebuild the app's navigation.
+            splitView
+                .environment(appState)
+                .opacity(showSplash ? 0 : 1)
 
             if showSplash {
                 SplashView()
@@ -36,40 +34,44 @@ public struct ContentView: View {
         }
     }
 
-    @ViewBuilder
-    private var iPadLayout: some View {
-        @Bindable var state = appState
-        NavigationSplitView(columnVisibility: $columnVisibility) {
+    private var splitView: some View {
+        NavigationSplitView(
+            columnVisibility: $columnVisibility,
+            preferredCompactColumn: $preferredCompactColumn
+        ) {
             ConversationListView()
         } detail: {
-            if let conversation = appState.selectedConversation {
-                ChatView(conversation: conversation)
-                    .inspector(isPresented: $state.showInspector) {
-                        InspectorView(conversation: conversation)
-                            .inspectorColumnWidth(min: 280, ideal: 320, max: 400)
-                    }
-            } else {
-                ContentUnavailableView(
-                    "No Conversation Selected",
-                    systemImage: "bubble.left.and.bubble.right",
-                    description: Text("Select a conversation or create a new one")
-                )
+            detailColumn
+        }
+        .onChange(of: appState.selectedConversation?.id, initial: true) { _, newID in
+            // When collapsed, show the chat for a selection and the list otherwise.
+            preferredCompactColumn = newID == nil ? .sidebar : .detail
+        }
+        .onChange(of: horizontalSizeClass) { _, newSizeClass in
+            // The inspector is a side panel when wide but a sheet when narrow;
+            // close it on fold rather than pop a sheet over the chat.
+            if newSizeClass == .compact {
+                appState.showInspector = false
             }
         }
     }
 
     @ViewBuilder
-    private var iPhoneLayout: some View {
-        NavigationStack(path: $iPhonePath) {
-            ConversationListView()
-        }
-        .onChange(of: appState.selectedConversation) { oldValue, newValue in
-            // Auto-navigate to new conversation on iPhone
-            if let conversation = newValue, oldValue?.id != conversation.id {
-                // Clear existing path and navigate to new conversation
-                iPhonePath = NavigationPath()
-                iPhonePath.append(conversation)
-            }
+    private var detailColumn: some View {
+        @Bindable var state = appState
+        if let conversation = appState.selectedConversation {
+            ChatView(conversation: conversation)
+                .id(conversation.id)
+                .inspector(isPresented: $state.showInspector) {
+                    InspectorView(conversation: conversation)
+                        .inspectorColumnWidth(min: 280, ideal: 320, max: 400)
+                }
+        } else {
+            ContentUnavailableView(
+                "No Conversation Selected",
+                systemImage: "bubble.left.and.bubble.right",
+                description: Text("Select a conversation or create a new one")
+            )
         }
     }
 }

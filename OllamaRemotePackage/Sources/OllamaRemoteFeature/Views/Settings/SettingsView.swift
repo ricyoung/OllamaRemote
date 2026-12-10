@@ -402,6 +402,7 @@ public struct SettingsView: View {
 
     private func clearAllConversations() {
         appState.selectedConversation = nil
+        appState.conversationSessions.removeAllSessions()
         for conversation in conversations {
             modelContext.delete(conversation)
         }
