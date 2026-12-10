@@ -13,6 +13,7 @@ public struct ConversationListView: View {
     @State private var renameText = ""
     @FocusState private var isQuickInputFocused: Bool
     @State private var showModelPicker = false
+    @State private var showSettings = false
     @AppStorage("hasSeenModelPicker") private var hasSeenModelPicker = false
 
     private var filteredConversations: [Conversation] {
@@ -30,8 +31,11 @@ public struct ConversationListView: View {
     public init() {}
 
     public var body: some View {
+        @Bindable var state = appState
         VStack(spacing: 0) {
-            List {
+            // Selection drives the split view's detail column, so the open chat
+            // is the same whether the window is narrow or wide.
+            List(selection: $state.selectedConversation) {
                 ForEach(filteredConversations) { conversation in
                     NavigationLink(value: conversation) {
                         ConversationRowView(conversation: conversation)
@@ -69,9 +73,6 @@ public struct ConversationListView: View {
 
             quickStartInput
         }
-        .navigationDestination(for: Conversation.self) { conversation in
-            ChatView(conversation: conversation)
-        }
         .navigationTitle("Conversations")
         .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search conversations")
         .toolbar {
@@ -85,11 +86,14 @@ public struct ConversationListView: View {
             }
 
             ToolbarItem(placement: .topBarLeading) {
-                NavigationLink {
-                    SettingsView()
+                // A sheet, not a push: pushing from the sidebar would replace
+                // the open chat when the split view is expanded.
+                Button {
+                    showSettings = true
                 } label: {
                     Image(systemName: "gear")
                 }
+                .accessibilityLabel("Settings")
                 .keyboardShortcut(",", modifiers: .command)
             }
 
@@ -112,6 +116,16 @@ public struct ConversationListView: View {
         .environment(\.editMode, $editMode)
         .sheet(isPresented: $showModelPicker) {
             ModelPickerView()
+        }
+        .sheet(isPresented: $showSettings) {
+            NavigationStack {
+                SettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showSettings = false }
+                        }
+                    }
+            }
         }
         .onAppear {
             cleanupOldConversations()
@@ -255,6 +269,7 @@ public struct ConversationListView: View {
         if appState.selectedConversation?.id == conversation.id {
             appState.selectedConversation = nil
         }
+        appState.conversationSessions.removeSession(for: conversation.id)
         modelContext.delete(conversation)
     }
 

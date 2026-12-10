@@ -6,11 +6,7 @@ public struct ChatView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.modelContext) private var modelContext
 
-    @State private var chatService = ChatService()
-    @State private var inputText = ""
     @State private var showShareSheet = false
-    @State private var followUpQuestions: [String] = []
-    @State private var isGeneratingFollowUps = false
     @State private var showModelEntryAlert = false
     @State private var manualModelEntry = ""
     @FocusState private var isInputFocused: Bool
@@ -19,7 +15,14 @@ public struct ChatView: View {
         self.conversation = conversation
     }
 
+    /// Stream, draft and follow-ups live in AppState so they survive this view
+    /// being rebuilt when the window changes size (fold, unfold, iPad resize).
+    private var session: ConversationSession {
+        appState.conversationSessions.session(for: conversation.id)
+    }
+
     public var body: some View {
+        @Bindable var session = session
         VStack(spacing: 0) {
             headerBar
 
@@ -30,8 +33,8 @@ public struct ChatView: View {
             Divider()
 
             MessageInputView(
-                text: $inputText,
-                isStreaming: chatService.isStreaming,
+                text: $session.draft,
+                isStreaming: session.isStreaming,
                 isFocused: $isInputFocused,
                 onSend: sendMessage,
                 onCancel: cancelStream
@@ -53,7 +56,7 @@ public struct ChatView: View {
             ShareSheet(items: [exportConversation()])
         }
         .onKeyPress(.escape) {
-            if chatService.isStreaming {
+            if session.isStreaming {
                 cancelStream()
                 return .handled
             }
@@ -106,20 +109,33 @@ public struct ChatView: View {
         appState.pendingMessage = nil
 
         // Wait for models to load
-        while appState.isLoadingModels {
+        while appState.isLoadingModels && !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+
+        // The view went away (for example a fold) before models loaded:
+        // put the message back so the rebuilt view sends it.
+        if Task.isCancelled {
+            appState.pendingMessage = pending
+            return
         }
 
         guard let config = appState.activeProvider,
               let modelId = appState.selectedModelId else { return }
 
-        await chatService.sendMessage(
-            content: pending,
-            in: conversation,
-            using: config,
-            model: modelId,
-            systemPrompt: appState.systemPrompt
-        ) { _ in }
+        let session = self.session
+        let systemPrompt = appState.systemPrompt
+        // Unstructured so the reply keeps streaming if this view is rebuilt.
+        Task {
+            await session.send(
+                pending,
+                in: conversation,
+                using: config,
+                model: modelId,
+                systemPrompt: systemPrompt,
+                wantsFollowUps: false
+            )
+        }
     }
 
     @ViewBuilder
@@ -242,6 +258,7 @@ public struct ChatView: View {
                     .background(.ultraThinMaterial, in: Circle())
                     .hoverEffect(.lift)
             }
+            .accessibilityLabel(appState.showInspector ? "Hide conversation details" : "Show conversation details")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -269,17 +286,22 @@ public struct ChatView: View {
                     }
 
                     // Follow-up questions
-                    if appState.showFollowUpQuestions && !followUpQuestions.isEmpty && !chatService.isStreaming {
+                    if appState.showFollowUpQuestions && !session.followUpQuestions.isEmpty && !session.isStreaming {
                         followUpQuestionsView
                             .id("followups")
                     }
                 }
                 .padding()
+                // Keep lines readable when the chat is wide (unfolded Duo, iPad).
+                .frame(maxWidth: Self.readableContentWidth)
+                .frame(maxWidth: .infinity)
             }
+            // Open at the latest message, including after a fold rebuilds this view.
+            .defaultScrollAnchor(.bottom)
             .onChange(of: conversation.messages.count) { _, _ in
                 scrollToBottom(proxy: proxy)
             }
-            .onChange(of: followUpQuestions) { _, _ in
+            .onChange(of: session.followUpQuestions) { _, _ in
                 scrollToBottom(proxy: proxy)
             }
         }
@@ -294,10 +316,10 @@ public struct ChatView: View {
                 .padding(.leading, 4)
 
             FlowLayout(spacing: 8) {
-                ForEach(followUpQuestions, id: \.self) { question in
+                ForEach(session.followUpQuestions, id: \.self) { question in
                     Button {
-                        inputText = question
-                        followUpQuestions = []
+                        session.draft = question
+                        session.followUpQuestions = []
                         isInputFocused = true
                     } label: {
                         Text(question)
@@ -326,8 +348,11 @@ public struct ChatView: View {
         }
     }
 
+    static let readableContentWidth: CGFloat = 760
+
     private func sendMessage() {
-        let content = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let session = self.session
+        let content = session.draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !content.isEmpty,
               let config = appState.activeProvider else { return }
 
@@ -338,9 +363,8 @@ public struct ChatView: View {
         }
 
         // Clear input and dismiss keyboard to ensure TextField updates
-        inputText = ""
+        session.draft = ""
         isInputFocused = false
-        followUpQuestions = [] // Clear previous follow-ups
 
         // Haptic feedback
         if appState.hapticsEnabled {
@@ -353,68 +377,22 @@ public struct ChatView: View {
             conversation.title = String(content.prefix(40))
         }
 
+        let systemPrompt = appState.systemPrompt
+        let wantsFollowUps = appState.showFollowUpQuestions
+        // Unstructured so the reply keeps streaming if this view is rebuilt.
         Task {
-            await chatService.sendMessage(
-                content: content,
+            await session.send(
+                content,
                 in: conversation,
                 using: config,
                 model: modelId,
-                systemPrompt: appState.systemPrompt
-            ) { _ in }
-
-            // Generate follow-up questions after response completes
-            if appState.showFollowUpQuestions {
-                await generateFollowUpQuestions(config: config, modelId: modelId)
-            }
+                systemPrompt: systemPrompt,
+                wantsFollowUps: wantsFollowUps
+            )
         }
-    }
-
-    private func generateFollowUpQuestions(config: AnyProviderConfiguration, modelId: String) async {
-        guard let lastAssistantMessage = conversation.sortedMessages.last,
-              lastAssistantMessage.role == .assistant,
-              !lastAssistantMessage.content.isEmpty else { return }
-
-        isGeneratingFollowUps = true
-
-        // Build a prompt to generate follow-up questions
-        let followUpPrompt = """
-        Based on this conversation, suggest exactly 3 brief follow-up questions the user might ask next.
-        Return ONLY the 3 questions, one per line, without numbering or bullets.
-        Keep each question under 50 characters.
-        """
-
-        var contextMessages = conversation.sortedMessages.suffix(4).map { msg in
-            ChatRequest.ChatMessage(role: msg.role.rawValue, content: msg.content)
-        }
-        contextMessages.append(ChatRequest.ChatMessage(role: "user", content: followUpPrompt))
-
-        let request = ChatRequest(
-            model: modelId,
-            messages: contextMessages,
-            stream: false
-        )
-
-        let provider = ProviderFactory.shared.provider(for: config)
-
-        do {
-            let response = try await provider.chat(request: request)
-            let questions = response.content
-                .components(separatedBy: CharacterSet.newlines)
-                .map { $0.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines) }
-                .filter { !$0.isEmpty && $0.count < 100 }
-                .prefix(3)
-
-            await MainActor.run {
-                followUpQuestions = Array(questions)
-            }
-        } catch {
-            // Silently fail - follow-ups are optional
-        }
-
-        isGeneratingFollowUps = false
     }
 
     private func cancelStream() {
-        chatService.cancelStream()
+        session.cancelStream()
     }
 }

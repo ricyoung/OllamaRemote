@@ -23,6 +23,10 @@ public final class AppState {
     public var systemPrompt: String = "" // Sent with every chat; empty = none
     public var keepScreenOn: Bool = false // Keep display awake while app is open
 
+    /// Per-conversation chat state (stream, draft, follow-ups) that outlives
+    /// `ChatView`, so a fold or window resize doesn't interrupt a reply.
+    public let conversationSessions: ConversationSessionStore
+
     private let settingsStore: SettingsStore
     private let providerFactory: ProviderFactory
 
@@ -68,6 +72,7 @@ public final class AppState {
     ) {
         self.settingsStore = settingsStore
         self.providerFactory = providerFactory
+        self.conversationSessions = ConversationSessionStore(providerFactory: providerFactory)
         loadConfigurations()
         autoSaveChats = settingsStore.loadAutoSaveChats()
         fontSizeOffset = settingsStore.loadFontSizeOffset()
