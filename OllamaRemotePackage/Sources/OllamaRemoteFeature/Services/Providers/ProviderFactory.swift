@@ -21,6 +21,14 @@ public final class ProviderFactory {
             return cached
         }
 
+        let provider = makeProvider(for: configuration)
+        providerCache[configuration.id] = provider
+        return provider
+    }
+
+    /// Builds a provider without caching it. Use this for settings the user has not saved yet,
+    /// so testing a draft never replaces the provider that chats use.
+    public func makeProvider(for configuration: AnyProviderConfiguration) -> any LLMProvider {
         let provider: any LLMProvider
         switch configuration {
         case .local(let config):
@@ -51,8 +59,6 @@ public final class ProviderFactory {
         case .appleIntelligence(let config):
             provider = AppleIntelligenceProvider(configuration: config)
         }
-
-        providerCache[configuration.id] = provider
         return provider
     }
 
