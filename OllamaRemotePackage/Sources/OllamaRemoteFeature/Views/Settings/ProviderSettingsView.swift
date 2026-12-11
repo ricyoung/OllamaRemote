@@ -19,6 +19,7 @@ public struct ProviderSettingsView: View {
     @State private var isApiKeyVisible = false
     @State private var availableModels: [LLMModel] = []
     @State private var isLoadingModels = false
+    @State private var modelLoadError: String?
     @State private var selectedDefaultModelId: String?
     @State private var manualModelId: String = ""
     @State private var openClawSnapshot: OpenClawDiagnosticsSnapshot?
@@ -113,6 +114,12 @@ public struct ProviderSettingsView: View {
                         }
                     }
                     .disabled(isLoadingModels)
+
+                    if let modelLoadError {
+                        Text(modelLoadError)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
 
                     if !availableModels.isEmpty {
                         Picker("Default Model", selection: $selectedDefaultModelId) {
@@ -518,33 +525,48 @@ public struct ProviderSettingsView: View {
 
     private func loadAvailableModels() async {
         isLoadingModels = true
+        modelLoadError = nil
+        defer { isLoadingModels = false }
 
-        // Build config from current form values for accurate test
-        var testConfig: AnyProviderConfiguration
+        do {
+            // Build a provider from the form as it stands, without saving it.
+            let draft = try await draftConfigurationForModelLoading()
+            let models = try await ProviderFactory.shared.makeProvider(for: draft).fetchModels()
+            availableModels = models
+            if models.isEmpty {
+                modelLoadError = "No models were found. Add a model on the server, then try again."
+            }
+        } catch {
+            availableModels = []
+            modelLoadError = "Couldn't load models: \(error.localizedDescription)"
+            await DiagnosticsStore.shared.record(
+                category: "settings",
+                level: .warning,
+                message: "Load Models failed for \(configuration.type.displayName): \(error.localizedDescription)"
+            )
+        }
+    }
+
+    /// The configuration as edited in the form. Stores a newly typed API key first,
+    /// because providers read their key from the keychain.
+    private func draftConfigurationForModelLoading() async throws -> AnyProviderConfiguration {
         switch configuration {
         case .local(var config):
             config.host = host
             config.port = Int(port) ?? 11434
-            do {
-                _ = try config.validated()
-            } catch {
-                availableModels = []
-                isLoadingModels = false
-                return
-            }
-            testConfig = .local(config)
+            return .local(try config.validated())
 
         case .cloud(let config):
             if !apiKey.isEmpty {
-                try? await KeychainService.shared.store(key: config.apiKeyReference, value: apiKey)
+                try await KeychainService.shared.store(key: config.apiKeyReference, value: apiKey)
             }
-            testConfig = .cloud(config)
+            return .cloud(config)
 
         case .openRouter(let config):
             if !apiKey.isEmpty {
-                try? await KeychainService.shared.store(key: config.apiKeyReference, value: apiKey)
+                try await KeychainService.shared.store(key: config.apiKeyReference, value: apiKey)
             }
-            testConfig = .openRouter(config)
+            return .openRouter(config)
 
         case .openClaw(var config):
             config.host = host
@@ -552,27 +574,13 @@ public struct ProviderSettingsView: View {
             config.useTLS = useTLS
             config.pathPrefix = pathPrefix
             if !apiKey.isEmpty {
-                try? await KeychainService.shared.store(key: config.apiKeyReference, value: apiKey)
+                try await KeychainService.shared.store(key: config.apiKeyReference, value: apiKey)
             }
-            testConfig = .openClaw(config)
+            return .openClaw(config)
 
-        case .onDevice:
-            testConfig = configuration
-
-        case .appleIntelligence:
-            testConfig = configuration
+        case .onDevice, .appleIntelligence:
+            return configuration
         }
-
-        ProviderFactory.shared.clearCache()
-        let provider = ProviderFactory.shared.provider(for: testConfig)
-
-        do {
-            availableModels = try await provider.fetchModels()
-        } catch {
-            availableModels = []
-        }
-
-        isLoadingModels = false
     }
 
     private func save() {
@@ -721,10 +729,8 @@ public struct ProviderSettingsView: View {
             testConfig = configuration
         }
 
-        // Clear cache to ensure fresh provider with new credentials
-        ProviderFactory.shared.clearCache()
-
-        let provider = ProviderFactory.shared.provider(for: testConfig)
+        // A fresh, uncached provider, so testing unsaved settings never changes what chats use.
+        let provider = ProviderFactory.shared.makeProvider(for: testConfig)
         do {
             _ = try await provider.testConnection()
             testResult = .success
