@@ -63,6 +63,12 @@ final class OllamaRemoteUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
+        // A fresh install opens Choose a Model first; close it so Settings can open.
+        let chooseModelDone = app.buttons["Done"].firstMatch
+        if chooseModelDone.waitForExistence(timeout: 4) {
+            chooseModelDone.tap()
+        }
+
         let settingsButton = app.buttons["Settings"].firstMatch
         XCTAssertTrue(settingsButton.waitForExistence(timeout: 6), "Settings button not found")
         settingsButton.tap()
