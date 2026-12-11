@@ -187,13 +187,22 @@ public struct ProviderSettingsView: View {
     @ViewBuilder
     private var localOllamaSection: some View {
         Section {
-            TextField("Host", text: $host)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .keyboardType(.URL)
+            // Labeled rows, so the fields stay identifiable once they hold values.
+            LabeledContent("Host") {
+                TextField("Host", text: $host, prompt: Text("localhost"))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL)
+                    .multilineTextAlignment(.trailing)
+            }
 
-            TextField("Port", text: $port)
-                .keyboardType(.numberPad)
+            LabeledContent("Port") {
+                TextField("Port", text: $port, prompt: Text("11434"))
+                    .keyboardType(.numberPad)
+                    .multilineTextAlignment(.trailing)
+            }
+        } header: {
+            Text("Connection")
         } footer: {
             Text(localOllamaAddressSummary)
         }

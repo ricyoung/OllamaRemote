@@ -56,6 +56,58 @@ final class OllamaRemoteUITests: XCTestCase {
         attachScreenshot(named: "openclaw_diagnostics")
     }
 
+    /// Needs Ollama running on the Mac at localhost:11434 with at least one model.
+    /// Types an http:// host with no port, which must still reach the Port field's 11434.
+    @MainActor
+    func testLocalOllamaLoadModelsWithHTTPHost() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        let settingsButton = app.buttons["Settings"].firstMatch
+        XCTAssertTrue(settingsButton.waitForExistence(timeout: 6), "Settings button not found")
+        settingsButton.tap()
+
+        let localRow = app.staticTexts["Local Ollama"].firstMatch
+        XCTAssertTrue(localRow.waitForExistence(timeout: 6), "Local Ollama row not found in Settings")
+        localRow.tap()
+
+        let hostField = app.textFields["Host"].firstMatch
+        XCTAssertTrue(hostField.waitForExistence(timeout: 6), "Host field not found")
+        // Tap the end of the right-aligned field so the deletes clear the whole host.
+        hostField.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)).tap()
+        let current = hostField.value as? String ?? ""
+        hostField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count))
+        hostField.typeText("http://localhost")
+
+        let address = app.staticTexts["Connects to http://localhost:11434"].firstMatch
+        XCTAssertTrue(address.waitForExistence(timeout: 3), "Resolved address should use the Port field")
+        attachScreenshot(named: "local_ollama_address")
+
+        let loadButton = app.buttons["Load Models"].firstMatch
+        scrollUntilHittable(loadButton, in: app)
+        loadButton.tap()
+
+        let manualHint = app.staticTexts["If model listing is unavailable, enter the model or agent ID manually."].firstMatch
+        let hintGone = NSPredicate(format: "exists == false")
+        let wait = expectation(for: hintGone, evaluatedWith: manualHint)
+        let error = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Couldn'")).firstMatch
+        if XCTWaiter().wait(for: [wait], timeout: 15) != .completed {
+            attachScreenshot(named: "local_ollama_load_failed")
+            XCTFail("Models did not load: \(error.exists ? error.label : "no error shown")")
+            return
+        }
+        XCTAssertFalse(error.exists, "Unexpected error: \(error.label)")
+        attachScreenshot(named: "local_ollama_models_loaded")
+    }
+
+    private func scrollUntilHittable(_ element: XCUIElement, in app: XCUIApplication) {
+        var attempts = 0
+        while !(element.exists && element.isHittable) && attempts < 6 {
+            app.swipeUp()
+            attempts += 1
+        }
+    }
+
     private func attachScreenshot(named name: String) {
         let screenshot = XCUIScreen.main.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)
