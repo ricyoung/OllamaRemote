@@ -12,11 +12,16 @@ New
 Improved
 - On-device chats now remember the whole conversation, not just your last message, and replies can be longer.
 - Downloading an on-device model can now be cancelled, and Delete frees the space.
+- On iPad and foldable iPhones, conversations and the chat sit side by side, and a reply keeps going when you fold or unfold.
+- Local Ollama settings show the address the app will connect to.
 
 Fixed
 - Apple Intelligence replies showed "\n" instead of line breaks.
 - Long or slow replies from Local Ollama no longer time out after 5 minutes, and large models get more time to load.
 - Stopping a reply now also stops generation on your Ollama server.
+- Load Models now tells you why it failed instead of doing nothing.
+- A Local Ollama host typed with http:// but no port now uses the Port field instead of port 80.
+- Loading models or testing a connection no longer changes the server your chats use until you tap Save.
 
 Please note: because the on-device engine was upgraded, any on-device models you downloaded before 2.1 need to be downloaded once more.
 
