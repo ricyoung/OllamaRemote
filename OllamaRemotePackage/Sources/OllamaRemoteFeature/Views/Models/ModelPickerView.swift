@@ -104,7 +104,7 @@ public struct ModelPickerView: View {
         }
     }
 
-    // MARK: - On this iPhone
+    // MARK: - On this device
 
     @ViewBuilder
     private var onDeviceSection: some View {
@@ -123,7 +123,7 @@ public struct ModelPickerView: View {
                 Label("All on-device models", systemImage: "square.stack.3d.up")
             }
         } header: {
-            Text("On This iPhone")
+            Text("On This \(UIDevice.current.model)")
         } footer: {
             Text("Runs offline. Nothing you type leaves the device.")
         }
@@ -146,7 +146,7 @@ public struct ModelPickerView: View {
                         Text(model.displayName)
                             .font(.headline)
                         if isRecommended {
-                            Text("Best for this iPhone")
+                            Text("Best for this \(UIDevice.current.model)")
                                 .font(.caption2.weight(.semibold))
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)

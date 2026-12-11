@@ -50,7 +50,7 @@ public struct SettingsView: View {
                     Label("Choose a Model", systemImage: "cpu")
                 }
             } footer: {
-                Text("Apple Intelligence, models on this iPhone, or free cloud models.")
+                Text("Apple Intelligence, models on this \(UIDevice.current.model), or free cloud models.")
             }
             .sheet(isPresented: $showModelPicker) {
                 ModelPickerView()
