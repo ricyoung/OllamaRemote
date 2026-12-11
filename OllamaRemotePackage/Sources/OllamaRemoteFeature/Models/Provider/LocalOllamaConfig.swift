@@ -23,10 +23,14 @@ public struct LocalOllamaConfig: ProviderConfiguration, Codable {
         components.scheme = parsedHost?.scheme ?? "http"
         components.host = parsedHost?.host ?? host.trimmingCharacters(in: .whitespacesAndNewlines)
         if let parsedHost {
-            if parsedHost.scheme != nil {
-                components.port = parsedHost.port
+            if let explicitPort = parsedHost.port {
+                components.port = explicitPort
+            } else if parsedHost.scheme?.lowercased() == "https" {
+                // An https address with no port is usually a reverse proxy on 443.
+                components.port = nil
             } else {
-                components.port = parsedHost.port ?? port
+                // A bare or http:// host uses the Port field, so "http://192.168.1.20" reaches Ollama on 11434.
+                components.port = port
             }
         } else {
             components.port = port
@@ -42,12 +46,11 @@ public struct LocalOllamaConfig: ProviderConfiguration, Codable {
             throw ConfigValidationError.invalidHost(host)
         }
 
-        let resolvedPort = parseHostInput(trimmedHost)?.port ?? port
+        let resolvedPort = baseURL.port ?? port
         guard (1...65535).contains(resolvedPort) else {
             throw ConfigValidationError.invalidPort(resolvedPort)
         }
 
-        _ = baseURL
         return self
     }
 
