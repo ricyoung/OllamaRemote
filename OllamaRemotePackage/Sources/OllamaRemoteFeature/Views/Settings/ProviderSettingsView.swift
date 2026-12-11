@@ -186,7 +186,7 @@ public struct ProviderSettingsView: View {
 
     @ViewBuilder
     private var localOllamaSection: some View {
-        Section("Connection") {
+        Section {
             TextField("Host", text: $host)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -194,6 +194,24 @@ public struct ProviderSettingsView: View {
 
             TextField("Port", text: $port)
                 .keyboardType(.numberPad)
+        } footer: {
+            Text(localOllamaAddressSummary)
+        }
+    }
+
+    /// Where Load Models, Test Connection and chats will connect with the form as it stands.
+    private var localOllamaAddressSummary: String {
+        guard case .local(var config) = configuration else { return "" }
+        config.host = host
+        guard let typedPort = Int(port) else {
+            return "Enter a port number, such as 11434."
+        }
+        config.port = typedPort
+        do {
+            let url = try config.validated().baseURL.absoluteString
+            return "Connects to \(url)"
+        } catch {
+            return error.localizedDescription
         }
     }
 

@@ -192,6 +192,20 @@ struct LocalOllamaInputValidationTests {
         #expect(config.baseURL.absoluteString == "http://10.10.0.129:22445")
     }
 
+    @Test("http:// host without a port uses the Port field")
+    func httpSchemeWithoutPortUsesPortField() throws {
+        let config = LocalOllamaConfig(host: "http://192.168.1.20", port: 11434)
+        #expect(try config.validated().baseURL.absoluteString == "http://192.168.1.20:11434")
+    }
+
+    @Test("https:// host without a port uses the standard https port")
+    func httpsSchemeWithoutPortUsesDefaultPort() throws {
+        let config = LocalOllamaConfig(host: "HTTPS://ollama.example.com", port: 11434)
+        let url = try config.validated().baseURL
+        #expect(url.host == "ollama.example.com")
+        #expect(url.port == nil)
+    }
+
     @Test("Empty host fails validation")
     func emptyHostFailsValidation() {
         let config = LocalOllamaConfig(host: "   ")
