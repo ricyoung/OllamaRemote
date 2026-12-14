@@ -24,8 +24,19 @@ public struct MessageView: View {
                 }
 
                 VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 4) {
+                    if let reasoning = message.reasoning, !reasoning.isEmpty {
+                        // Thinking models can reason for minutes before the first
+                        // word of the answer; show that instead of bare dots.
+                        ReasoningView(
+                            reasoning: reasoning,
+                            isThinking: message.isStreaming && message.content.isEmpty
+                        )
+                    }
+
                     if message.isStreaming && message.content.isEmpty {
-                        TypingIndicatorView()
+                        if message.reasoning?.isEmpty ?? true {
+                            TypingIndicatorView()
+                        }
                     } else if message.isStreaming {
                         HStack(alignment: .bottom, spacing: 2) {
                             MarkdownTextView(content: message.content)

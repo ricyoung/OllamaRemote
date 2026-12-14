@@ -59,7 +59,7 @@ public actor OllamaCloudProvider: LLMProvider {
         )
         let response: OllamaChatResponse = try await httpClient.post(url: url, body: body, headers: headers)
         return ChatResponse(
-            content: response.message.content,
+            content: ThinkTagFilter.strip(response.message.content),
             finishReason: .stop,
             usage: nil
         )
@@ -79,13 +79,10 @@ public actor OllamaCloudProvider: LLMProvider {
                         maxTokens: request.maxTokens
                     )
 
+                    var splitter = OllamaStreamSplitter()
                     for try await data in await httpClient.streamNDJSON(url: url, body: body, headers: headers) {
                         let decoded = try JSONDecoder().decode(OllamaStreamChunk.self, from: data)
-                        continuation.yield(StreamChunk(
-                            delta: decoded.message.content,
-                            isFinished: decoded.done,
-                            usage: nil
-                        ))
+                        continuation.yield(splitter.split(decoded))
                         if decoded.done {
                             continuation.finish()
                         }

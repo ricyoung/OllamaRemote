@@ -249,6 +249,11 @@ public struct ConversationListView: View {
     }
 
     private func createNewConversation() {
+        // Reuse an untouched chat instead of stacking up empty "New Chat" rows.
+        if let empty = conversations.first(where: { $0.messages.isEmpty }) {
+            appState.selectedConversation = empty
+            return
+        }
         let providerType = appState.activeProvider?.type ?? .localOllama
         let conversation = Conversation(
             title: "New Chat",
@@ -274,12 +279,18 @@ public struct ConversationListView: View {
     }
 
     private func cleanupOldConversations() {
+        // Chats that were opened but never used only clutter the list.
+        for conversation in conversations
+        where conversation.messages.isEmpty && conversation.id != appState.selectedConversation?.id {
+            deleteConversation(conversation)
+        }
+
         let days = appState.autoDeleteDays
         guard days > 0 else { return } // 0 means never delete
 
         let cutoffDate = Calendar.current.date(byAdding: .day, value: -days, to: Date()) ?? Date()
 
-        for conversation in conversations {
+        for conversation in conversations where !conversation.isDeleted {
             if conversation.updatedAt < cutoffDate {
                 deleteConversation(conversation)
             }

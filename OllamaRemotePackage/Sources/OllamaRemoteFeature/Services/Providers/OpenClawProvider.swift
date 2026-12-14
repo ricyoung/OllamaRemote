@@ -597,8 +597,14 @@ public actor OpenClawProvider: LLMProvider {
             guard let data = jsonString.data(using: .utf8) else { continue }
             let chunk = try JSONDecoder().decode(OpenAIStreamChunk.self, from: data)
 
-            if let delta = chunk.choices.first?.delta.content {
-                continuation.yield(StreamChunk(delta: delta, isFinished: false, usage: nil))
+            if let delta = chunk.choices.first?.delta {
+                let content = delta.content ?? ""
+                let reasoning = delta.reasoningText
+                if !content.isEmpty || !reasoning.isEmpty {
+                    continuation.yield(StreamChunk(
+                        delta: content, reasoningDelta: reasoning, isFinished: false, usage: nil
+                    ))
+                }
             }
 
             if chunk.choices.first?.finish_reason != nil {

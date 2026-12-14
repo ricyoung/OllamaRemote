@@ -56,6 +56,24 @@ struct OllamaStreamChunk: Decodable {
     struct OllamaMessage: Decodable {
         let role: String
         let content: String
+        /// Thinking models stream their reasoning here, separate from `content`,
+        /// on Ollama versions that split it out.
+        let thinking: String?
+    }
+}
+
+/// Turns Ollama stream chunks into answer and reasoning text. Handles both the
+/// separate `thinking` field and reasoning inlined in `content` as `<think>` tags.
+struct OllamaStreamSplitter {
+    private var thinkFilter = ThinkTagFilter()
+
+    mutating func split(_ chunk: OllamaStreamChunk) -> StreamChunk {
+        var answer = thinkFilter.consume(chunk.message.content)
+        if chunk.done {
+            answer += thinkFilter.finish()
+        }
+        let reasoning = (chunk.message.thinking ?? "") + thinkFilter.takeReasoning()
+        return StreamChunk(delta: answer, reasoningDelta: reasoning, isFinished: chunk.done)
     }
 }
 
@@ -130,6 +148,14 @@ struct OpenAIStreamChunk: Decodable {
 
         struct Delta: Decodable {
             let content: String?
+            /// Reasoning text: OpenRouter sends `reasoning`, some
+            /// OpenAI-compatible servers send `reasoning_content`.
+            let reasoning: String?
+            let reasoning_content: String?
+
+            var reasoningText: String {
+                (reasoning ?? "") + (reasoning_content ?? "")
+            }
         }
     }
 }

@@ -83,7 +83,13 @@ public final class ChatService {
             defer { screenAwake.endGeneration() }
             do {
                 var fullContent = ""
+                var fullReasoning = ""
                 for try await chunk in await provider.chatStream(request: request) {
+                    if !chunk.reasoningDelta.isEmpty {
+                        fullReasoning += chunk.reasoningDelta
+                        assistantMessage.reasoning = fullReasoning
+                    }
+                    guard !chunk.delta.isEmpty || chunk.isFinished else { continue }
                     fullContent += chunk.delta
                     assistantMessage.content = fullContent
                     onChunk(chunk.delta)

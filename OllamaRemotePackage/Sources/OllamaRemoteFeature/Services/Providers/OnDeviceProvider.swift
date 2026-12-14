@@ -240,6 +240,8 @@ struct ThinkTagFilter {
 
     private var buffer = ""
     private var insideThink = false
+    /// Text removed from inside `<think>` blocks since the last `takeReasoning()`.
+    private var capturedReasoning = ""
     /// Set after `</think>`: drop the blank lines models put before the answer,
     /// which may arrive in later chunks.
     private var trimLeadingNewlines = false
@@ -252,7 +254,9 @@ struct ThinkTagFilter {
         while true {
             let tag = insideThink ? Self.closeTag : Self.openTag
             if let range = buffer.range(of: tag) {
-                if !insideThink {
+                if insideThink {
+                    capturedReasoning += buffer[..<range.lowerBound]
+                } else {
                     output += emit(buffer[..<range.lowerBound])
                 }
                 buffer.removeSubrange(..<range.upperBound)
@@ -266,7 +270,9 @@ struct ThinkTagFilter {
             // Hold back a possible partial tag at the end of the buffer.
             let keep = Self.partialTagSuffixLength(buffer, tag: tag)
             let cut = buffer.index(buffer.endIndex, offsetBy: -keep)
-            if !insideThink {
+            if insideThink {
+                capturedReasoning += buffer[..<cut]
+            } else {
                 output += emit(buffer[..<cut])
             }
             buffer = String(buffer[cut...])
@@ -277,7 +283,23 @@ struct ThinkTagFilter {
     /// Returns whatever is still held back once the stream has ended.
     mutating func finish() -> String {
         defer { buffer = "" }
-        return insideThink ? "" : emit(Substring(buffer))
+        if insideThink {
+            capturedReasoning += buffer
+            return ""
+        }
+        return emit(Substring(buffer))
+    }
+
+    /// Returns the reasoning removed since the last call, and clears it.
+    mutating func takeReasoning() -> String {
+        defer { capturedReasoning = "" }
+        return capturedReasoning
+    }
+
+    /// Removes `<think>` blocks from a complete (non-streamed) reply.
+    static func strip(_ text: String) -> String {
+        var filter = ThinkTagFilter()
+        return filter.consume(text) + filter.finish()
     }
 
     private mutating func emit(_ text: Substring) -> String {

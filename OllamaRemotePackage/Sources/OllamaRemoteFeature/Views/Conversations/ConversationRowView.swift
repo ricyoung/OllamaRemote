@@ -124,9 +124,35 @@ public struct ConversationRowView: View {
 
     private var lastMessagePreview: String? {
         guard let lastMessage = conversation.sortedMessages.last else { return nil }
-        let content = lastMessage.content.trimmingCharacters(in: .whitespacesAndNewlines)
         let prefix = lastMessage.role == .user ? "You: " : ""
-        let preview = content.replacingOccurrences(of: "\n", with: " ")
-        return prefix + String(preview.prefix(60))
+        return prefix + Self.plainPreview(lastMessage.content)
+    }
+
+    /// One line of plain text from a Markdown reply, for the conversation list.
+    /// Previews used to show raw syntax such as "The **Apple Newton** was a **…".
+    static func plainPreview(_ markdown: String, limit: Int = 60) -> String {
+        let lines = markdown
+            .components(separatedBy: .newlines)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("```") }
+            .map { line in
+                // Block markers the inline parser leaves in place: headings,
+                // bullets, numbered items and quotes.
+                line.replacingOccurrences(
+                    of: #"^\s*(#{1,6}|[-*+]|\d+[.)]|>)\s+"#,
+                    with: "",
+                    options: .regularExpression
+                )
+            }
+        let joined = lines.joined(separator: " ")
+        let options = AttributedString.MarkdownParsingOptions(
+            interpretedSyntax: .inlineOnlyPreservingWhitespace,
+            failurePolicy: .returnPartiallyParsedIfPossible
+        )
+        let plain = (try? AttributedString(markdown: joined, options: options))
+            .map { String($0.characters) } ?? joined
+        let collapsed = plain
+            .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+        return String(collapsed.prefix(limit))
     }
 }

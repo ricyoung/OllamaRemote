@@ -2,6 +2,9 @@ import Foundation
 
 public struct StreamChunk: Sendable {
     public let delta: String
+    /// Reasoning ("thinking") text from models that think before answering.
+    /// Shown apart from the answer and never sent back to the model.
+    public let reasoningDelta: String
     public let isFinished: Bool
     public let usage: TokenUsage?
 
@@ -19,10 +22,12 @@ public struct StreamChunk: Sendable {
 
     public init(
         delta: String,
+        reasoningDelta: String = "",
         isFinished: Bool,
         usage: TokenUsage? = nil
     ) {
         self.delta = delta
+        self.reasoningDelta = reasoningDelta
         self.isFinished = isFinished
         self.usage = usage
     }
