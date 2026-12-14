@@ -11,6 +11,16 @@ public struct LLMModel: Identifiable, Codable, Hashable, Sendable {
         isFree ? "\(id):free" : id
     }
 
+    /// A compact label for tight spaces such as the chat header chip. Drops the
+    /// namespace before the last "/" (e.g. "richardyoung/qwen4-35b:Q2_K" becomes
+    /// "qwen4-35b:Q2_K"); names without a namespace are returned unchanged.
+    public static func shortName(_ name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let slash = trimmed.lastIndex(of: "/") else { return trimmed }
+        let tail = trimmed[trimmed.index(after: slash)...]
+        return tail.isEmpty ? trimmed : String(tail)
+    }
+
     public init(
         id: String,
         name: String,

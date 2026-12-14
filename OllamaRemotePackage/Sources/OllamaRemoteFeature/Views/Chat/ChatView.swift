@@ -210,9 +210,15 @@ public struct ChatView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "cube.fill")
                             .font(.caption)
-                        Text(appState.availableModels.first { $0.id == state.selectedModelId }?.name ?? "Select Model")
+                        let modelName = appState.availableModels.first { $0.id == state.selectedModelId }?.name
+                        Text(modelName.map(LLMModel.shortName) ?? "Select Model")
                             .font(.subheadline)
                             .fontWeight(.medium)
+                            // Long local model names wrapped into a tall bubble that
+                            // pushed the chat down; keep the chip to one line.
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .accessibilityLabel(modelName ?? "Select Model")
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
@@ -230,10 +236,11 @@ public struct ChatView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "cube.fill")
                             .font(.caption)
-                        Text(appState.selectedModelId ?? "Set Model")
+                        Text(appState.selectedModelId.map(LLMModel.shortName) ?? "Set Model")
                             .font(.subheadline)
                             .fontWeight(.medium)
                             .lineLimit(1)
+                            .truncationMode(.middle)
                         Image(systemName: "pencil")
                             .font(.caption2)
                             .foregroundStyle(.secondary)

@@ -154,3 +154,27 @@ struct HTTPClientTimeoutTests {
         #expect(HTTPClient.maximumResourceDuration > 300)
     }
 }
+
+// MARK: - Chat header model chip
+
+@Suite("Model Short Names")
+struct ModelShortNameTests {
+
+    @Test("Namespace before the last slash is dropped, tag is kept")
+    func dropsNamespace() {
+        #expect(LLMModel.shortName("richardyoung/qwen4-35b-a3b-rebel-think-uncensored:Q2_K")
+                == "qwen4-35b-a3b-rebel-think-uncensored:Q2_K")
+    }
+
+    @Test("Names without a namespace are unchanged", arguments: [
+        "llama3.2:3b", "Apple Intelligence", "Qwen: Qwen 4 35B"
+    ])
+    func unchanged(name: String) {
+        #expect(LLMModel.shortName(name) == name)
+    }
+
+    @Test("Trailing slash keeps the original name")
+    func trailingSlash() {
+        #expect(LLMModel.shortName("org/") == "org/")
+    }
+}
