@@ -10,6 +10,14 @@ public struct ChatView: View {
     @State private var showModelEntryAlert = false
     @State private var manualModelEntry = ""
     @FocusState private var isInputFocused: Bool
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    /// iPhone and other narrow layouts fold the provider and model pickers into
+    /// the navigation bar title instead of a second header bar (design review:
+    /// the two bars took about a fifth of the screen).
+    private var usesCompactHeader: Bool {
+        horizontalSizeClass == .compact
+    }
 
     public init(conversation: Conversation) {
         self.conversation = conversation
@@ -24,9 +32,11 @@ public struct ChatView: View {
     public var body: some View {
         @Bindable var session = session
         VStack(spacing: 0) {
-            headerBar
+            if !usesCompactHeader {
+                headerBar
 
-            Divider()
+                Divider()
+            }
 
             messagesList
 
@@ -43,6 +53,11 @@ public struct ChatView: View {
         .navigationTitle(conversation.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if usesCompactHeader {
+                ToolbarItem(placement: .principal) {
+                    compactTitleMenu
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     showShareSheet = true
@@ -138,6 +153,115 @@ public struct ChatView: View {
         }
     }
 
+    // MARK: - Provider and model menus
+
+    /// Model choices for the active provider, shared by the iPad header and the
+    /// compact title menu.
+    @ViewBuilder
+    private var modelMenuItems: some View {
+        if appState.activeProvider?.type == .openRouter {
+            let freeModels = appState.availableModels.filter { $0.isFree }
+            let paidModels = appState.availableModels.filter { !$0.isFree }
+            if !freeModels.isEmpty {
+                Section("Free Models") {
+                    modelButtons(freeModels)
+                }
+            }
+            if !paidModels.isEmpty {
+                Section("Paid Models") {
+                    modelButtons(paidModels)
+                }
+            }
+        } else {
+            Section("Models") {
+                modelButtons(appState.availableModels)
+            }
+        }
+    }
+
+    private func modelButtons(_ models: [LLMModel]) -> some View {
+        ForEach(models) { model in
+            Button {
+                selectModel(model.id)
+            } label: {
+                if model.id == appState.selectedModelId {
+                    Label(model.name, systemImage: "checkmark")
+                } else {
+                    Text(model.name)
+                }
+            }
+        }
+    }
+
+    private func selectModel(_ modelId: String) {
+        appState.selectedModelId = modelId
+        if let providerId = appState.activeProvider?.id {
+            appState.setDefaultModel(modelId, for: providerId)
+        }
+    }
+
+    /// "Provider · model" shown under the chat title on narrow screens.
+    private var compactSubtitle: String {
+        let provider = appState.activeProvider?.displayName ?? "Choose a provider"
+        guard let modelId = appState.selectedModelId else { return provider }
+        let name = appState.availableModels.first { $0.id == modelId }?.name ?? modelId
+        return "\(provider) · \(LLMModel.shortName(name))"
+    }
+
+    /// The chat title with the provider and model underneath; tapping it opens
+    /// the provider and model choices.
+    private var compactTitleMenu: some View {
+        Menu {
+            Section("Provider") {
+                ForEach(appState.readyProviders) { config in
+                    Button {
+                        appState.selectProvider(config.id)
+                        if appState.hapticsEnabled {
+                            HapticService.shared.lightTap()
+                        }
+                    } label: {
+                        if config.id == appState.activeProvider?.id {
+                            Label(config.displayName, systemImage: "checkmark")
+                        } else {
+                            Label(config.displayName, systemImage: config.type.iconName)
+                        }
+                    }
+                }
+            }
+
+            if appState.isLoadingModels {
+                Text("Loading models…")
+            } else if appState.availableModels.isEmpty {
+                Button("Set Model ID…", systemImage: "pencil") {
+                    manualModelEntry = appState.selectedModelId ?? ""
+                    showModelEntryAlert = true
+                }
+            } else {
+                modelMenuItems
+            }
+        } label: {
+            VStack(spacing: 1) {
+                Text(conversation.title)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                HStack(spacing: 3) {
+                    Text(compactSubtitle)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Image(systemName: "chevron.down")
+                        .fontWeight(.semibold)
+                        .imageScale(.small)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: 260)
+        }
+        .accessibilityLabel("\(conversation.title), \(compactSubtitle)")
+        .accessibilityHint("Changes the provider or model")
+    }
+
     @ViewBuilder
     private var headerBar: some View {
         HStack {
@@ -151,61 +275,7 @@ public struct ChatView: View {
             } else if !appState.availableModels.isEmpty {
                 @Bindable var state = appState
                 Menu {
-                    if appState.activeProvider?.type == .openRouter {
-                        let freeModels = appState.availableModels.filter { $0.isFree }
-                        let paidModels = appState.availableModels.filter { !$0.isFree }
-                        if !freeModels.isEmpty {
-                            Section("Free Models") {
-                                ForEach(freeModels) { model in
-                                    Button {
-                                        state.selectedModelId = model.id
-                                        if let providerId = appState.activeProvider?.id {
-                                            appState.setDefaultModel(model.id, for: providerId)
-                                        }
-                                    } label: {
-                                        if model.id == state.selectedModelId {
-                                            Label(model.name, systemImage: "checkmark")
-                                        } else {
-                                            Text(model.name)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if !paidModels.isEmpty {
-                            Section("Paid Models") {
-                                ForEach(paidModels) { model in
-                                    Button {
-                                        state.selectedModelId = model.id
-                                        if let providerId = appState.activeProvider?.id {
-                                            appState.setDefaultModel(model.id, for: providerId)
-                                        }
-                                    } label: {
-                                        if model.id == state.selectedModelId {
-                                            Label(model.name, systemImage: "checkmark")
-                                        } else {
-                                            Text(model.name)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        ForEach(appState.availableModels) { model in
-                            Button {
-                                state.selectedModelId = model.id
-                                if let providerId = appState.activeProvider?.id {
-                                    appState.setDefaultModel(model.id, for: providerId)
-                                }
-                            } label: {
-                                if model.id == state.selectedModelId {
-                                    Label(model.name, systemImage: "checkmark")
-                                } else {
-                                    Text(model.name)
-                                }
-                            }
-                        }
-                    }
+                    modelMenuItems
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "cube.fill")

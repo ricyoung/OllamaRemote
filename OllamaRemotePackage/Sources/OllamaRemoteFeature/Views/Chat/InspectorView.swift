@@ -40,7 +40,7 @@ public struct InspectorView: View {
                     } else if provider.type == .ollamaCloud {
                         LabeledContent("Endpoint", value: "Ollama Cloud")
                     } else if provider.type == .onDevice {
-                        LabeledContent("Endpoint", value: "Neural Engine")
+                        LabeledContent("Endpoint", value: "On this device (MLX)")
                     }
                 }
             }

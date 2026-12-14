@@ -17,33 +17,6 @@ public struct SettingsView: View {
 
         List {
             Section {
-                NavigationLink {
-                    StatsView()
-                } label: {
-                    HStack {
-                        Image(systemName: "chart.bar.fill")
-                            .font(.title2)
-                            .foregroundStyle(.orange.gradient)
-                            .frame(width: 32)
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Your Stats")
-                                .font(.headline)
-                            Text("\(StatsService.shared.currentStreak) day streak")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-
-                        Spacer()
-
-                        Image(systemName: "flame.fill")
-                            .foregroundStyle(.orange)
-                    }
-                    .padding(.vertical, 4)
-                }
-            }
-
-            Section {
                 Button {
                     showModelPicker = true
                 } label: {
@@ -187,6 +160,35 @@ public struct SettingsView: View {
                     }
                 }
                 .disabled(conversations.isEmpty)
+            }
+
+            // Stats sit below setup and preferences: getting a model working
+            // matters more than the streak (design review).
+            Section {
+                NavigationLink {
+                    StatsView()
+                } label: {
+                    HStack {
+                        Image(systemName: "chart.bar.fill")
+                            .font(.title2)
+                            .foregroundStyle(.orange.gradient)
+                            .frame(width: 32)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Your Stats")
+                                .font(.headline)
+                            Text("\(StatsService.shared.currentStreak) day streak")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Spacer()
+
+                        Image(systemName: "flame.fill")
+                            .foregroundStyle(.orange)
+                    }
+                    .padding(.vertical, 4)
+                }
             }
 
             Section("Support") {

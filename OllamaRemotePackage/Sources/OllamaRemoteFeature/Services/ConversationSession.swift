@@ -34,7 +34,7 @@ public final class ConversationSession {
         wantsFollowUps: Bool
     ) async {
         followUpQuestions = []
-        await chatService.sendMessage(
+        let completed = await chatService.sendMessage(
             content: content,
             in: conversation,
             using: configuration,
@@ -42,7 +42,9 @@ public final class ConversationSession {
             systemPrompt: systemPrompt
         ) { _ in }
 
-        guard wantsFollowUps else { return }
+        // Only suggest follow-ups for a reply that finished: not after an error
+        // or when the user stopped it.
+        guard wantsFollowUps, completed else { return }
         await generateFollowUpQuestions(in: conversation, using: configuration, model: model)
     }
 

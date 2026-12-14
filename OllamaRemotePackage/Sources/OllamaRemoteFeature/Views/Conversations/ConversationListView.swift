@@ -12,6 +12,7 @@ public struct ConversationListView: View {
     @State private var conversationToRename: Conversation?
     @State private var renameText = ""
     @FocusState private var isQuickInputFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showModelPicker = false
     @State private var showSettings = false
     @AppStorage("hasSeenModelPicker") private var hasSeenModelPicker = false
@@ -75,6 +76,9 @@ public struct ConversationListView: View {
         }
         .navigationTitle("Conversations")
         .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search conversations")
+        // On iPhone the search field sat at the bottom right under "Ask anything"
+        // and looked like a second input; show it as a search button instead.
+        .searchToolbarBehavior(.minimize)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -166,7 +170,8 @@ public struct ConversationListView: View {
                 ZStack(alignment: .leading) {
                     // Custom placeholder with animated rainbow gradient
                     if quickMessage.isEmpty {
-                        TimelineView(.animation(minimumInterval: 0.05)) { timeline in
+                        // Hold the gradient still when Reduce Motion is on.
+                        TimelineView(.animation(minimumInterval: 0.05, paused: reduceMotion)) { timeline in
                             let phase = timeline.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 6) / 6
 
                             Text("Ask anything...")
@@ -191,6 +196,8 @@ public struct ConversationListView: View {
 
                     TextField("", text: $quickMessage, axis: .vertical)
                         .textFieldStyle(.plain)
+                        // The visible placeholder is a custom view, so name the field for VoiceOver.
+                        .accessibilityLabel("Ask anything")
                         .lineLimit(1...4)
                         .focused($isQuickInputFocused)
                         .padding(.horizontal, 16)

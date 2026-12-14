@@ -49,7 +49,8 @@ public struct MessageView: View {
                     if let model = message.modelUsed, !message.isStreaming {
                         Text(model)
                             .font(.caption2)
-                            .foregroundStyle(.tertiary)
+                            // .tertiary was too faint to read (design review).
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .padding(12)

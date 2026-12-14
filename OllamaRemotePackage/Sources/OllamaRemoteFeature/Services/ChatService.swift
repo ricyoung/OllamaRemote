@@ -9,7 +9,7 @@ public final class ChatService {
 
     private let providerFactory: ProviderFactory
     private let screenAwake: ScreenAwakeService
-    private var currentStreamTask: Task<Void, Never>?
+    private var currentStreamTask: Task<Bool, Never>?
 
     public init(
         providerFactory: ProviderFactory = .shared,
@@ -41,6 +41,9 @@ public final class ChatService {
         return trimmed
     }
 
+    /// Sends `content` and streams the reply into the conversation. Returns once
+    /// the reply has finished, failed or been cancelled; `true` means it finished.
+    @discardableResult
     public func sendMessage(
         content: String,
         in conversation: Conversation,
@@ -48,7 +51,7 @@ public final class ChatService {
         model: String,
         systemPrompt: String? = nil,
         onChunk: @escaping (String) -> Void
-    ) async {
+    ) async -> Bool {
         isStreaming = true
         error = nil
 
@@ -79,8 +82,9 @@ public final class ChatService {
         let screenAwake = self.screenAwake
         screenAwake.beginGeneration()
 
-        currentStreamTask = Task {
+        let task = Task { () -> Bool in
             defer { screenAwake.endGeneration() }
+            var completed = false
             do {
                 var fullContent = ""
                 var fullReasoning = ""
@@ -101,6 +105,7 @@ public final class ChatService {
                     }
                 }
                 assistantMessage.isStreaming = false
+                completed = !Task.isCancelled
             } catch {
                 assistantMessage.isStreaming = false
                 if !Task.isCancelled {
@@ -110,7 +115,14 @@ public final class ChatService {
             }
 
             isStreaming = false
+            return completed
         }
+        currentStreamTask = task
+        // Wait for the reply, so callers (such as follow-up questions) run after
+        // it rather than against the still-empty assistant message. Awaiting an
+        // unstructured task does not tie the reply to the caller: cancelling the
+        // caller leaves the reply streaming, and only cancelStream() stops it.
+        return await task.value
     }
 
     public func cancelStream() {
