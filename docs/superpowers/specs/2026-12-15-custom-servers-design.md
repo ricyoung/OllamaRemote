@@ -58,7 +58,7 @@ Typing URLs and copy-pasting API keys on a phone is the main pain ("copying and 
   - `requiresAPIKey: Bool`
   - `apiKeyReference`, which is `"custom.<id>"`
   - `discoveredKind: String?`, e.g. "LM Studio"
-- Unlike the built-ins, custom servers can be added and deleted. `SettingsStore` keeps them in the same `providerConfigurations` array. Old app versions never see the new case, because the data is per device and per version, and decode stays tolerant.
+- Unlike the built-ins, custom servers can be added and deleted. *(Builder's call after review.)* They are stored under their own UserDefaults key, `customServerConfigurations`, **not** in the existing `providerConfigurations` array. That array uses synthesized `Codable`, so one unknown case fails the whole decode. An older build, such as a TestFlight tester reinstalling an earlier version, would then silently reset every provider to defaults with fresh UUIDs and lose their Keychain keys. `AppState` merges the two lists for display.
 - `AppState.isProviderConfigured`: a custom server is ready when it needs no key or its key is stored.
 
 ### Provider
@@ -66,7 +66,7 @@ Typing URLs and copy-pasting API keys on a phone is the main pain ("copying and 
   - `fetchModels` calls `GET {base}/models`.
   - `chatStream` sends `POST {base}/chat/completions` with `stream: true` over SSE and parses `OpenAIStreamChunk`, including the `reasoning`/`reasoning_content` deltas and inline `<think>` tags through `ThinkTagFilter`.
   - `chat` sends the same request with `stream: false`.
-  - It sends the `Authorization: Bearer <key>` header only when a key exists.
+  - It sends the key only when one exists. The default is `Authorization: Bearer <key>`. An **Advanced** section lets the user change the header name, e.g. `X-API-Key`, and the prefix: Bearer or none. *(Builder's call.)*
 - Extract the SSE line parsing shared with `OpenRouterProvider` into a small helper, and leave OpenRouter's behavior unchanged.
 - `ProviderFactory` builds it for `.custom`.
 
@@ -94,10 +94,12 @@ Every path ends with **Test & Save**:
 - It fetches `/models`.
 - On success it saves, selects the provider and shows its models.
 - On failure it shows a plain-language error: can't reach, wrong key (401/403), or not OpenAI-compatible.
+- If the server answers but has no `/models` endpoint (404), offer **Save anyway**. The user then types a model ID, as the existing "Set Model ID" alert already allows. *(Builder's call.)*
 
 ### Security and privacy
 - Keys go only into the Keychain. The redaction in `DiagnosticsStore` also covers the new provider.
-- Plain `http://` is allowed only for private-range and `.local` hosts. Public hosts must use https. This needs an ATS exception for local networking (`NSAllowsLocalNetworking`), which the app already depends on for Local Ollama.
+- **Plain `http://`** is allowed for any IP address, including Tailscale `100.x`, and for `.local` names. ATS does not apply to IP-address connections, which is why Local Ollama works today without ATS keys. Add `NSAllowsLocalNetworking` for `.local` names. A hostname such as `ai.company.com` or a MagicDNS `*.ts.net` name must use https, unless the answer to open question 3 says otherwise.
+- **Self-signed certificates:** not supported in this version unless open question 3 says the internal servers need them.
 - The scan never leaves the device's own /24 subnet and runs only when the user taps.
 
 ## Testing
@@ -118,6 +120,13 @@ On the Mac:
 
 ## Open questions
 1. OpenRouter OAuth: confirm the auth URL (`https://openrouter.ai/auth?callback_url=…&code_challenge=…&code_challenge_method=S256`), the key exchange (`POST https://openrouter.ai/api/v1/auth/keys` with `code`, `code_verifier`, `code_challenge_method`), and whether a custom scheme callback such as `ollamaremote://openrouter-auth` is accepted. If it is not, fall back to the Paste flow.
+3. **Richard's internal servers:**
+   - how they are addressed (LAN IP, Tailscale IP or MagicDNS name, company hostname over VPN)
+   - http or https, and with a public or self-signed certificate
+   - which auth header they use
+   - whether they serve `GET /models`
+
+   The answers decide whether http to hostnames (`NSAllowsArbitraryLoads`, which App Review asks you to justify) or self-signed certificate trust are in scope.
 2. Should "Find on my network" also try the Mac's Bonjour name, so it shows "Mac Studio" instead of an IP? Planned as best effort with reverse DNS. Bonjour needs the services declared, which LM Studio and Ollama do not advertise.
 
 ## Left to the builder
