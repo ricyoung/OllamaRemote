@@ -77,8 +77,17 @@ public struct InspectorView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Details")
-        .navigationBarTitleDisplayMode(.inline)
+        // A heading, not .navigationTitle: an inspector's navigation title replaces
+        // the chat's title in the shared navigation bar, even while the inspector
+        // is closed and even inside its own NavigationStack.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Text("Details")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(.bar)
+        }
     }
 
     private var providerColor: Color {

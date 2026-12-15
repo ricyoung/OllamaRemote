@@ -63,13 +63,8 @@ public struct ContentView: View {
             ChatView(conversation: conversation)
                 .id(conversation.id)
                 .inspector(isPresented: $state.showInspector) {
-                    // Its own stack keeps the inspector's "Details" title in the
-                    // inspector. Without it, the title took over the chat's
-                    // navigation bar in place of the conversation title.
-                    NavigationStack {
-                        InspectorView(conversation: conversation)
-                    }
-                    .inspectorColumnWidth(min: 280, ideal: 320, max: 400)
+                    InspectorView(conversation: conversation)
+                        .inspectorColumnWidth(min: 280, ideal: 320, max: 400)
                 }
         } else {
             ContentUnavailableView(
