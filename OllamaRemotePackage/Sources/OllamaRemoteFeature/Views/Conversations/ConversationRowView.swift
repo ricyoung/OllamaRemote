@@ -130,7 +130,9 @@ public struct ConversationRowView: View {
 
     /// One line of plain text from a Markdown reply, for the conversation list.
     /// Previews used to show raw syntax such as "The **Apple Newton** was a **…".
-    static func plainPreview(_ markdown: String, limit: Int = 60) -> String {
+    /// Pure text work, so it is nonisolated: callers off the main actor (tests) would
+    /// otherwise trap on the View's inherited main-actor isolation check.
+    nonisolated static func plainPreview(_ markdown: String, limit: Int = 60) -> String {
         let lines = markdown
             .components(separatedBy: .newlines)
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("```") }
