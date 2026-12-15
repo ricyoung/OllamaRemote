@@ -119,7 +119,11 @@ public struct ConversationRowView: View {
     private var relativeTime: String {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .abbreviated
-        return formatter.localizedString(for: conversation.updatedAt, relativeTo: Date())
+        formatter.dateTimeStyle = .named
+        // A chat saved a moment ago can be stamped a few milliseconds ahead of
+        // now, which read "in 0s"; clamp so it reads "now".
+        let now = Date()
+        return formatter.localizedString(for: min(conversation.updatedAt, now), relativeTo: now)
     }
 
     private var lastMessagePreview: String? {

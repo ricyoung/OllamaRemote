@@ -205,7 +205,9 @@ public struct ChatView: View {
         let provider = appState.activeProvider?.displayName ?? "Choose a provider"
         guard let modelId = appState.selectedModelId else { return provider }
         let name = appState.availableModels.first { $0.id == modelId }?.name ?? modelId
-        return "\(provider) · \(LLMModel.shortName(name))"
+        let model = LLMModel.shortName(name)
+        // Apple Intelligence's one model shares the provider's name; don't say it twice.
+        return model == provider ? provider : "\(provider) · \(model)"
     }
 
     /// The chat title with the provider and model underneath; tapping it opens
