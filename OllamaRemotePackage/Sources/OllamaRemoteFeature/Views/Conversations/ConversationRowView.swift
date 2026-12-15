@@ -89,6 +89,8 @@ public struct ConversationRowView: View {
                 .shadow(color: .black.opacity(0.2), radius: 1, y: 1)
         }
         .shadow(color: providerColor.opacity(0.3), radius: 8, y: 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(conversation.providerType.displayName)
     }
 
     private var providerGradient: LinearGradient {

@@ -64,6 +64,7 @@ public struct ChatView: View {
                 } label: {
                     Image(systemName: "square.and.arrow.up")
                 }
+                .accessibilityLabel("Share conversation")
                 .disabled(conversation.messages.isEmpty)
             }
         }
