@@ -121,3 +121,33 @@ struct ConversationPreviewTests {
         #expect(ConversationRowView.plainPreview(String(repeating: "a", count: 100)).count == 60)
     }
 }
+
+// MARK: - Streaming update throttle (issue #13)
+
+@Suite("Update Throttle")
+struct UpdateThrottleTests {
+
+    @Test("Fires first, then at most once per interval")
+    func throttles() {
+        var throttle = UpdateThrottle(interval: .milliseconds(100))
+        let start = ContinuousClock.now
+        #expect(throttle.shouldFire(at: start))
+        #expect(!throttle.shouldFire(at: start.advanced(by: .milliseconds(50))))
+        #expect(!throttle.shouldFire(at: start.advanced(by: .milliseconds(99))))
+        #expect(throttle.shouldFire(at: start.advanced(by: .milliseconds(100))))
+        #expect(!throttle.shouldFire(at: start.advanced(by: .milliseconds(150))))
+        #expect(throttle.shouldFire(at: start.advanced(by: .milliseconds(250))))
+    }
+}
+
+@Suite("Conversation Preview Performance")
+struct ConversationPreviewLengthTests {
+
+    @Test("Very long replies still give a short preview")
+    func longReply() {
+        let reply = String(repeating: "**word** ", count: 50_000)
+        let preview = ConversationRowView.plainPreview(reply)
+        #expect(preview.count <= 60)
+        #expect(preview.hasPrefix("word word"))
+    }
+}

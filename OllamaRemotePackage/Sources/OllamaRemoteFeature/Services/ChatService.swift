@@ -85,28 +85,40 @@ public final class ChatService {
         let task = Task { () -> Bool in
             defer { screenAwake.endGeneration() }
             var completed = false
-            do {
-                var fullContent = ""
-                var fullReasoning = ""
-                for try await chunk in await provider.chatStream(request: request) {
-                    if !chunk.reasoningDelta.isEmpty {
-                        fullReasoning += chunk.reasoningDelta
-                        assistantMessage.reasoning = fullReasoning
-                    }
-                    guard !chunk.delta.isEmpty || chunk.isFinished else { continue }
-                    fullContent += chunk.delta
+            var fullContent = ""
+            var fullReasoning = ""
+            // Writing every token into the message re-rendered the whole
+            // reply as Markdown each time; long replies froze the screen
+            // (issue #13). Publish at most every 100 ms instead.
+            var throttle = UpdateThrottle(interval: .milliseconds(100))
+            func publish() {
+                if assistantMessage.content != fullContent {
                     assistantMessage.content = fullContent
-                    onChunk(chunk.delta)
-
-                    if chunk.isFinished {
-                        if let usage = chunk.usage {
-                            assistantMessage.tokenCount = usage.completionTokens
-                        }
+                }
+                if !fullReasoning.isEmpty, assistantMessage.reasoning != fullReasoning {
+                    assistantMessage.reasoning = fullReasoning
+                }
+            }
+            do {
+                for try await chunk in await provider.chatStream(request: request) {
+                    fullReasoning += chunk.reasoningDelta
+                    fullContent += chunk.delta
+                    if !chunk.delta.isEmpty {
+                        onChunk(chunk.delta)
+                    }
+                    if chunk.isFinished, let usage = chunk.usage {
+                        assistantMessage.tokenCount = usage.completionTokens
+                    }
+                    if throttle.shouldFire(at: .now) {
+                        publish()
                     }
                 }
+                publish()
                 assistantMessage.isStreaming = false
                 completed = !Task.isCancelled
             } catch {
+                // Keep what arrived before a stop or failure.
+                publish()
                 assistantMessage.isStreaming = false
                 if !Task.isCancelled {
                     assistantMessage.content = "Error: \(error.localizedDescription)"
@@ -129,5 +141,23 @@ public final class ChatService {
         currentStreamTask?.cancel()
         currentStreamTask = nil
         isStreaming = false
+    }
+}
+
+/// Lets an action run at most once per `interval`. The first call always fires.
+struct UpdateThrottle {
+    let interval: Duration
+    private var lastFire: ContinuousClock.Instant?
+
+    init(interval: Duration) {
+        self.interval = interval
+    }
+
+    mutating func shouldFire(at now: ContinuousClock.Instant) -> Bool {
+        if let lastFire, now - lastFire < interval {
+            return false
+        }
+        lastFire = now
+        return true
     }
 }

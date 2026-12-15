@@ -46,8 +46,11 @@ public struct InspectorView: View {
             }
 
             Section("Statistics") {
-                let wordCount = conversation.messages.reduce(0) { $0 + $1.content.split(separator: " ").count }
-                let charCount = conversation.messages.reduce(0) { $0 + $1.content.count }
+                // Skip a reply that is still streaming, so this panel isn't
+                // recounted on every update while it arrives.
+                let settled = conversation.messages.filter { !$0.isStreaming }
+                let wordCount = settled.reduce(0) { $0 + $1.content.split(separator: " ").count }
+                let charCount = settled.reduce(0) { $0 + $1.content.count }
                 let userMessages = conversation.messages.filter { $0.role == .user }.count
                 let assistantMessages = conversation.messages.filter { $0.role == .assistant }.count
 
