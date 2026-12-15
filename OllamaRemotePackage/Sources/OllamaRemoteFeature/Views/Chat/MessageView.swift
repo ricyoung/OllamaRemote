@@ -21,6 +21,8 @@ public struct MessageView: View {
                         .font(.title2)
                         .foregroundStyle(.tint)
                         .symbolRenderingMode(.hierarchical)
+                        // Read as who is speaking, not the symbol name "CPU".
+                        .accessibilityLabel("Assistant")
                 }
 
                 VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 4) {
@@ -98,6 +100,7 @@ public struct MessageView: View {
                         .font(.title2)
                         .foregroundStyle(.tint)
                         .symbolRenderingMode(.hierarchical)
+                        .accessibilityLabel("You")
                 }
             }
             // Entrance animation

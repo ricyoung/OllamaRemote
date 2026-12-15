@@ -77,6 +77,21 @@ struct OllamaStreamSplitter {
     }
 }
 
+/// `GET /api/ps`: models currently loaded in memory.
+struct OllamaRunningModelsResponse: Decodable {
+    let models: [RunningModel]
+
+    struct RunningModel: Decodable {
+        let name: String
+        let model: String?
+    }
+
+    /// Names to match against `/api/tags`, which may use either field.
+    var loadedNames: Set<String> {
+        Set(models.flatMap { [$0.name, $0.model].compactMap { $0 } })
+    }
+}
+
 struct OllamaModelsResponse: Decodable {
     let models: [OllamaModelInfo]
 

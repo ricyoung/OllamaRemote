@@ -121,3 +121,59 @@ struct ConversationPreviewTests {
         #expect(ConversationRowView.plainPreview(String(repeating: "a", count: 100)).count == 60)
     }
 }
+
+// MARK: - Streaming update throttle (issue #13)
+
+@Suite("Update Throttle")
+struct UpdateThrottleTests {
+
+    @Test("Fires first, then at most once per interval")
+    func throttles() {
+        var throttle = UpdateThrottle(interval: .milliseconds(100))
+        let start = ContinuousClock.now
+        #expect(throttle.shouldFire(at: start))
+        #expect(!throttle.shouldFire(at: start.advanced(by: .milliseconds(50))))
+        #expect(!throttle.shouldFire(at: start.advanced(by: .milliseconds(99))))
+        #expect(throttle.shouldFire(at: start.advanced(by: .milliseconds(100))))
+        #expect(!throttle.shouldFire(at: start.advanced(by: .milliseconds(150))))
+        #expect(throttle.shouldFire(at: start.advanced(by: .milliseconds(250))))
+    }
+}
+
+@Suite("Conversation Preview Performance")
+struct ConversationPreviewLengthTests {
+
+    @Test("Very long replies still give a short preview")
+    func longReply() {
+        let reply = String(repeating: "**word** ", count: 50_000)
+        let preview = ConversationRowView.plainPreview(reply)
+        #expect(preview.count <= 60)
+        #expect(preview.hasPrefix("word word"))
+    }
+}
+
+// MARK: - Loaded models (issue #4)
+
+@Suite("Ollama Loaded Models")
+struct OllamaLoadedModelsTests {
+
+    @Test("/api/ps names match either the name or model field")
+    func loadedNames() throws {
+        let json = #"{"models":[{"name":"qwen3:8b","model":"qwen3:8b-q4"},{"name":"mimo-v2.6:latest"}]}"#
+        let decoded = try JSONDecoder().decode(OllamaRunningModelsResponse.self, from: Data(json.utf8))
+        #expect(decoded.loadedNames == ["qwen3:8b", "qwen3:8b-q4", "mimo-v2.6:latest"])
+    }
+
+    @Test("An empty /api/ps means nothing is loaded")
+    func nothingLoaded() throws {
+        let decoded = try JSONDecoder().decode(OllamaRunningModelsResponse.self, from: Data(#"{"models":[]}"#.utf8))
+        #expect(decoded.loadedNames.isEmpty)
+    }
+
+    @Test("Models decoded without isLoaded stay unknown")
+    func decodesWithoutLoadedFlag() throws {
+        let json = #"{"id":"m","name":"m","provider":"local","isFree":true}"#
+        let model = try JSONDecoder().decode(LLMModel.self, from: Data(json.utf8))
+        #expect(model.isLoaded == nil)
+    }
+}

@@ -86,6 +86,7 @@ public struct ConversationListView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
+                .accessibilityLabel("New chat")
                 .keyboardShortcut("n", modifiers: .command)
             }
 
@@ -232,6 +233,7 @@ public struct ConversationListView: View {
                         )
                 }
                 .disabled(quickMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityLabel("Start chat")
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)

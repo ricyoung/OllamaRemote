@@ -242,7 +242,10 @@ public struct ProviderSettingsView: View {
                 } label: {
                     Image(systemName: isApiKeyVisible ? "eye.slash" : "eye")
                         .foregroundStyle(.secondary)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel(isApiKeyVisible ? "Hide API key" : "Show API key")
                 .buttonStyle(.plain)
             }
         }
@@ -276,7 +279,10 @@ public struct ProviderSettingsView: View {
                 } label: {
                     Image(systemName: isApiKeyVisible ? "eye.slash" : "eye")
                         .foregroundStyle(.secondary)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel(isApiKeyVisible ? "Hide API key" : "Show API key")
                 .buttonStyle(.plain)
             }
         }
@@ -345,7 +351,10 @@ public struct ProviderSettingsView: View {
                 } label: {
                     Image(systemName: isApiKeyVisible ? "eye.slash" : "eye")
                         .foregroundStyle(.secondary)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel(isApiKeyVisible ? "Hide API key" : "Show API key")
                 .buttonStyle(.plain)
             }
         }

@@ -89,6 +89,8 @@ public struct ConversationRowView: View {
                 .shadow(color: .black.opacity(0.2), radius: 1, y: 1)
         }
         .shadow(color: providerColor.opacity(0.3), radius: 8, y: 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(conversation.providerType.displayName)
     }
 
     private var providerGradient: LinearGradient {
@@ -137,7 +139,9 @@ public struct ConversationRowView: View {
     /// Pure text work, so it is nonisolated: callers off the main actor (tests) would
     /// otherwise trap on the View's inherited main-actor isolation check.
     nonisolated static func plainPreview(_ markdown: String, limit: Int = 60) -> String {
-        let lines = markdown
+        // Only the start is shown, so don't parse a long reply in full: the row
+        // re-renders while that reply streams in.
+        let lines = String(markdown.prefix(limit * 10))
             .components(separatedBy: .newlines)
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("```") }
             .map { line in
