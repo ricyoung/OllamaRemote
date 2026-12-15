@@ -111,6 +111,22 @@ public final class AppState {
         saveConfigurations()
     }
 
+    /// Updates which Local Ollama models are in memory without touching the
+    /// selection. Sending a message loads its model, so call this after a reply.
+    public func refreshLoadedModels() async {
+        guard let config = activeProvider, config.type == .localOllama,
+              !availableModels.isEmpty else { return }
+        let provider = providerFactory.provider(for: config)
+        guard let fresh = try? await provider.fetchModels(),
+              activeProvider?.id == config.id else { return }
+        let loadedByID = Dictionary(fresh.map { ($0.id, $0.isLoaded) }, uniquingKeysWith: { first, _ in first })
+        availableModels = availableModels.map { model in
+            var model = model
+            model.isLoaded = loadedByID[model.id] ?? model.isLoaded
+            return model
+        }
+    }
+
     public func loadModels() async {
         guard let config = activeProvider else { return }
 

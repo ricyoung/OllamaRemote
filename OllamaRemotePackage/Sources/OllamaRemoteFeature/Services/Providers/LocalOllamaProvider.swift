@@ -23,15 +23,25 @@ public actor LocalOllamaProvider: LLMProvider {
         let validated = try config.validated()
         let url = validated.baseURL.appendingPathComponent("api/tags")
         let response: OllamaModelsResponse = try await httpClient.get(url: url)
+        let loaded = await loadedModelNames(baseURL: validated.baseURL)
         return response.models.map { model in
             LLMModel(
                 id: model.name,
                 name: model.name,
                 provider: .localOllama,
                 contextLength: nil,
-                isFree: true
+                isFree: true,
+                isLoaded: loaded.map { $0.contains(model.name) }
             )
         }
+    }
+
+    /// Models Ollama has in memory right now (issue #4). Nil when the server
+    /// can't say (older Ollama, or the request fails); that never blocks the list.
+    private func loadedModelNames(baseURL: URL) async -> Set<String>? {
+        let url = baseURL.appendingPathComponent("api/ps")
+        let response: OllamaRunningModelsResponse? = try? await httpClient.get(url: url)
+        return response?.loadedNames
     }
 
     public func chat(request: ChatRequest) async throws -> ChatResponse {

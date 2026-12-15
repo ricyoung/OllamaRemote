@@ -6,6 +6,9 @@ public struct LLMModel: Identifiable, Codable, Hashable, Sendable {
     public let provider: ProviderType
     public let contextLength: Int?
     public let isFree: Bool
+    /// True when the server reports the model is already in memory (Ollama's
+    /// `/api/ps`), so it will answer without a load delay. Nil when unknown.
+    public var isLoaded: Bool?
 
     public var displayId: String {
         isFree ? "\(id):free" : id
@@ -26,12 +29,14 @@ public struct LLMModel: Identifiable, Codable, Hashable, Sendable {
         name: String,
         provider: ProviderType,
         contextLength: Int? = nil,
-        isFree: Bool = false
+        isFree: Bool = false,
+        isLoaded: Bool? = nil
     ) {
         self.id = id
         self.name = name
         self.provider = provider
         self.contextLength = contextLength
         self.isFree = isFree
+        self.isLoaded = isLoaded
     }
 }

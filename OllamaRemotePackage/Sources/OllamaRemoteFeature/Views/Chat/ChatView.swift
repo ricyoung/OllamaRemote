@@ -82,6 +82,12 @@ public struct ChatView: View {
             manualModelEntry = appState.selectedModelId ?? ""
             await handlePendingMessage()
         }
+        .onChange(of: session.isStreaming) { _, isStreaming in
+            // The model that just answered is now in memory (issue #4).
+            if !isStreaming {
+                Task { await appState.refreshLoadedModels() }
+            }
+        }
         .onChange(of: appState.activeProvider?.id) { _, _ in
             Task { await appState.loadModels() }
             manualModelEntry = appState.selectedModelId ?? ""
@@ -173,8 +179,18 @@ public struct ChatView: View {
                 }
             }
         } else {
-            Section("Models") {
-                modelButtons(appState.availableModels)
+            let loaded = appState.availableModels.filter { $0.isLoaded == true }
+            let others = appState.availableModels.filter { $0.isLoaded != true }
+            // Models already in memory answer right away; list them first.
+            if !loaded.isEmpty {
+                Section("Loaded in Memory") {
+                    modelButtons(loaded)
+                }
+            }
+            if !others.isEmpty {
+                Section(loaded.isEmpty ? "Models" : "Other Models") {
+                    modelButtons(others)
+                }
             }
         }
     }
@@ -186,10 +202,13 @@ public struct ChatView: View {
             } label: {
                 if model.id == appState.selectedModelId {
                     Label(model.name, systemImage: "checkmark")
+                } else if model.isLoaded == true {
+                    Label(model.name, systemImage: "bolt.fill")
                 } else {
                     Text(model.name)
                 }
             }
+            .accessibilityValue(model.isLoaded == true ? "Loaded in memory" : "")
         }
     }
 

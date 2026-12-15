@@ -151,3 +151,29 @@ struct ConversationPreviewLengthTests {
         #expect(preview.hasPrefix("word word"))
     }
 }
+
+// MARK: - Loaded models (issue #4)
+
+@Suite("Ollama Loaded Models")
+struct OllamaLoadedModelsTests {
+
+    @Test("/api/ps names match either the name or model field")
+    func loadedNames() throws {
+        let json = #"{"models":[{"name":"qwen3:8b","model":"qwen3:8b-q4"},{"name":"mimo-v2.6:latest"}]}"#
+        let decoded = try JSONDecoder().decode(OllamaRunningModelsResponse.self, from: Data(json.utf8))
+        #expect(decoded.loadedNames == ["qwen3:8b", "qwen3:8b-q4", "mimo-v2.6:latest"])
+    }
+
+    @Test("An empty /api/ps means nothing is loaded")
+    func nothingLoaded() throws {
+        let decoded = try JSONDecoder().decode(OllamaRunningModelsResponse.self, from: Data(#"{"models":[]}"#.utf8))
+        #expect(decoded.loadedNames.isEmpty)
+    }
+
+    @Test("Models decoded without isLoaded stay unknown")
+    func decodesWithoutLoadedFlag() throws {
+        let json = #"{"id":"m","name":"m","provider":"local","isFree":true}"#
+        let model = try JSONDecoder().decode(LLMModel.self, from: Data(json.utf8))
+        #expect(model.isLoaded == nil)
+    }
+}
