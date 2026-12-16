@@ -48,6 +48,23 @@ public struct OpenRouterConfig: ProviderConfiguration, Codable {
         "openrouter_\(id.uuidString)"
     }
 
+    public static let appName = "Ollama Remote"
+    public static let appURL = "https://github.com/ricyoung/OllamaRemote"
+
+    /// Headers OpenRouter uses to credit requests to an app: `HTTP-Referer` is
+    /// the app's page and `X-Title` its name. Without them its Activity page
+    /// lists the app as "Unknown".
+    public var attributionHeaders: [String: String] {
+        func value(_ custom: String?, default fallback: String) -> String {
+            let trimmed = custom?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return trimmed.isEmpty ? fallback : trimmed
+        }
+        return [
+            "HTTP-Referer": value(siteURL, default: Self.appURL),
+            "X-Title": value(siteName, default: Self.appName),
+        ]
+    }
+
     public init(
         id: UUID = UUID(),
         displayName: String = "OpenRouter",

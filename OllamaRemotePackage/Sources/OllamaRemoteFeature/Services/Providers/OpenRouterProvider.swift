@@ -26,12 +26,7 @@ public actor OpenRouterProvider: LLMProvider {
             "Authorization": "Bearer \(apiKey)",
             "Content-Type": "application/json"
         ]
-        if let siteURL = config.siteURL {
-            headers["HTTP-Referer"] = siteURL
-        }
-        if let siteName = config.siteName {
-            headers["X-Title"] = siteName
-        }
+        headers.merge(config.attributionHeaders) { _, attribution in attribution }
         return headers
     }
 
