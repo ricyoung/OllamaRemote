@@ -34,7 +34,7 @@ public actor HTTPClient {
         headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
 
         let (data, response) = try await session.data(for: request)
-        try validateResponse(response)
+        try validateResponse(response, body: data)
         return try decoder.decode(T.self, from: data)
     }
 
@@ -50,7 +50,7 @@ public actor HTTPClient {
         request.httpBody = try encoder.encode(body)
 
         let (data, response) = try await session.data(for: request)
-        try validateResponse(response)
+        try validateResponse(response, body: data)
         return try decoder.decode(T.self, from: data)
     }
 
@@ -67,7 +67,7 @@ public actor HTTPClient {
         request.httpBody = try encoder.encode(body)
 
         let (data, response) = try await session.data(for: request)
-        try validateResponse(response)
+        try validateResponse(response, body: data)
         return data
     }
 
@@ -88,7 +88,7 @@ public actor HTTPClient {
                     request.httpBody = try encoder.encode(body)
 
                     let (bytes, response) = try await session.bytes(for: request)
-                    try validateResponse(response)
+                    try await validateStreamResponse(response, bytes: bytes)
 
                     for try await line in bytes.lines {
                         guard !line.isEmpty else { continue }
@@ -129,7 +129,7 @@ public actor HTTPClient {
                     request.httpBody = try encoder.encode(body)
 
                     let (bytes, response) = try await session.bytes(for: request)
-                    try validateResponse(response)
+                    try await validateStreamResponse(response, bytes: bytes)
 
                     for try await line in bytes.lines {
                         continuation.yield(line)
@@ -146,12 +146,31 @@ public actor HTTPClient {
         }
     }
 
-    private func validateResponse(_ response: URLResponse) throws {
+    /// Throws for non-2xx responses, keeping the server's own explanation
+    /// (e.g. OpenRouter's "No endpoints found matching your data policy").
+    private func validateResponse(_ response: URLResponse, body: Data?) throws {
         guard let httpResponse = response as? HTTPURLResponse else {
             throw NetworkError.invalidResponse
         }
         guard (200...299).contains(httpResponse.statusCode) else {
-            throw NetworkError.httpError(statusCode: httpResponse.statusCode, message: nil)
+            let message = body.flatMap(NetworkError.serverMessage(from:))
+            throw NetworkError.httpError(statusCode: httpResponse.statusCode, message: message)
         }
+    }
+
+    /// Like `validateResponse`, reading the start of a failed stream's body for
+    /// the server's explanation.
+    private func validateStreamResponse(_ response: URLResponse, bytes: URLSession.AsyncBytes) async throws {
+        guard let httpResponse = response as? HTTPURLResponse,
+              !(200...299).contains(httpResponse.statusCode) else {
+            try validateResponse(response, body: nil)
+            return
+        }
+        var body = Data()
+        for try await byte in bytes {
+            body.append(byte)
+            if body.count >= 16_384 { break }
+        }
+        try validateResponse(response, body: body)
     }
 }

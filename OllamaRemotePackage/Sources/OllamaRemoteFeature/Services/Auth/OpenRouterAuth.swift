@@ -84,7 +84,7 @@ enum OpenRouterAuth {
     static func exchange(code: String, verifier: String, session: URLSession = .shared) async throws -> String {
         let (data, response) = try await session.data(for: exchangeRequest(code: code, verifier: verifier))
         if let status = (response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(status) {
-            throw NetworkError.httpError(statusCode: status, message: nil)
+            throw NetworkError.httpError(statusCode: status, message: NetworkError.serverMessage(from: data))
         }
         guard let key = key(from: data) else { throw AuthError.noKey }
         return key

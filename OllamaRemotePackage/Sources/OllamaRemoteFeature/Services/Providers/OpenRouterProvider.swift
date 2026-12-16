@@ -56,7 +56,8 @@ public actor OpenRouterProvider: LLMProvider {
         let url = config.baseURL.appendingPathComponent("models")
         let headers = try await authHeaders()
         let response: OpenRouterModelsResponse = try await httpClient.get(url: url, headers: headers)
-        return response.data.map { model in
+        // Image, audio and video generators can't hold a chat; leave them out.
+        return response.data.filter(\.isChatModel).map { model in
             LLMModel(
                 id: model.id,
                 name: model.name ?? model.id,
@@ -107,37 +108,21 @@ public actor OpenRouterProvider: LLMProvider {
                         maxTokens: request.maxTokens
                     )
 
+                    // The shared lenient parser: it reads reasoning, strips inline
+                    // <think> tags, and turns an error OpenRouter sends mid-stream
+                    // (e.g. the upstream provider failed) into a readable error.
+                    var parser = OpenAIStreamParser()
                     for try await line in await httpClient.streamSSE(url: url, body: body, headers: headers) {
-                        guard line.hasPrefix("data: ") else { continue }
-
-                        let jsonString = String(line.dropFirst(6))
-                        if jsonString == "[DONE]" {
-                            continuation.yield(StreamChunk(delta: "", isFinished: true, usage: nil))
-                            continuation.finish()
+                        guard let chunk = try parser.consume(line) else { continue }
+                        continuation.yield(chunk)
+                        if chunk.isFinished {
                             break
                         }
-
-                        guard let data = jsonString.data(using: .utf8) else { continue }
-                        let chunk = try JSONDecoder().decode(OpenAIStreamChunk.self, from: data)
-
-                        if let delta = chunk.choices.first?.delta {
-                            let content = delta.content ?? ""
-                            let reasoning = delta.reasoningText
-                            if !content.isEmpty || !reasoning.isEmpty {
-                                continuation.yield(StreamChunk(
-                                    delta: content,
-                                    reasoningDelta: reasoning,
-                                    isFinished: false,
-                                    usage: nil
-                                ))
-                            }
-                        }
-
-                        if chunk.choices.first?.finish_reason != nil {
-                            continuation.yield(StreamChunk(delta: "", isFinished: true, usage: nil))
-                            continuation.finish()
-                        }
                     }
+                    if let final = parser.endOfStream() {
+                        continuation.yield(final)
+                    }
+                    continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
                 }

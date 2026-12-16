@@ -216,9 +216,18 @@ struct OpenRouterModelsResponse: Decodable {
             architecture?.output_modalities?.contains("text") ?? true
         }
 
+        /// True for models that can hold a text chat. Image, audio and video
+        /// generators (e.g. "Nano Banana") list text among their outputs too,
+        /// but fail or cost per image when used for chat.
+        var isChatModel: Bool {
+            guard producesText else { return false }
+            let outputs = Set(architecture?.output_modalities ?? [])
+            return outputs.isDisjoint(with: ["image", "audio", "video"])
+        }
+
         /// The model as a picker entry, or nil when it cannot chat.
         var cloudPick: CloudModelPick? {
-            guard producesText else { return nil }
+            guard isChatModel else { return nil }
             // Prices are USD per token; the picker shows them per million tokens.
             let perMillion = { (price: String?) in price.flatMap(Double.init).map { $0 * 1_000_000 } }
             return CloudModelPick(
