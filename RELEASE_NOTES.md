@@ -1,20 +1,44 @@
 # Release Notes
 
-## 2.2 (in progress)
+## 2.2
 
 ### App Store "What's New" (Suggested)
-- New: Add your own servers. Connect LM Studio, llama.cpp, vLLM, Jan, Groq, Together, DeepSeek, Mistral, Fireworks, OpenAI, or any OpenAI-compatible server.
-- New: Connect OpenRouter with one tap, with no API key to copy.
-- New: Find on My Network finds AI servers on your Wi-Fi automatically.
-- New: The model menu shows which Ollama models are already loaded.
-- New: A "Thinking…" view for reasoning models, with the reasoning tucked away.
-- Fixed: Long replies could freeze the chat.
-- Improved: VoiceOver labels and larger tap targets.
+New
+- Add your own servers: connect LM Studio, llama.cpp, vLLM, Jan, Groq, Together, DeepSeek, Mistral, Fireworks, OpenAI, or any OpenAI-compatible server.
+- Connect OpenRouter with one tap, with no API key to copy.
+- Find on My Network discovers AI servers on your Wi-Fi.
+- A new model browser: search, models grouped by family, and a Free Models Only switch.
+- Reasoning models show "Thinking…" while they work, with their reasoning tucked away under the answer.
+- See which Ollama models are already loaded in memory.
+
+Improved
+- Clearer errors: when a model fails, the app tells you why (for example, credits needed or model unavailable).
+- Image generators no longer appear in the OpenRouter model list.
+- One clean title bar on iPhone, with the model shown under the chat title.
+- Follow-up question suggestions now appear after replies.
+- Chat text follows your iPhone's text size, and VoiceOver labels are improved throughout.
+
+Fixed
+- Long replies could freeze the chat.
+- Very long model names no longer fill the header.
+- Stopping a reply now also stops generation on the server.
+- Conversation previews no longer show Markdown symbols, and empty "New Chat" entries no longer pile up.
 
 ### Issues Addressed
 - #18 Connect to any OpenAI-compatible endpoint
 - #4 Indicate if a model is preloaded
 - #13 Screen froze in a conversation
+
+### Release Checklist
+- Build and test on the Mac first: much of this release (PRs #25 and #26) has not been compiled yet.
+- Archive with the regular (non-beta) Xcode.
+- New permission: Local Network (used by Find on My Network and local servers). The prompt text is set in Shared.xcconfig.
+- On a device, check:
+  - Connect OpenRouter one-tap sign-in (if it fails, the paste fallback still works)
+  - Find on My Network
+  - a Groq key by Paste
+  - a think model on Local Ollama
+  - the model browser
 
 ## 2.1
 

@@ -9,8 +9,8 @@
 PRODUCT_NAME = OllamaRemote
 PRODUCT_DISPLAY_NAME = Ollama Remote
 PRODUCT_BUNDLE_IDENTIFIER = com.ollamaremote.app
-MARKETING_VERSION = 2.1
-CURRENT_PROJECT_VERSION = 6
+MARKETING_VERSION = 2.2
+CURRENT_PROJECT_VERSION = 7
 
 // ==========================================
 // Platform Configuration
