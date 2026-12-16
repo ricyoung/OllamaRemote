@@ -54,9 +54,10 @@ public actor OpenAICompatibleProvider: LLMProvider {
             maxTokens: request.maxTokens
         )
         let requestHeaders = try await headers()
-        let response: OpenAIChatResponse = try await httpClient.post(url: url, body: body, headers: requestHeaders)
-        let content = response.choices.first?.message.content ?? ""
-        return ChatResponse(content: ThinkTagFilter.strip(content), finishReason: .stop, usage: nil)
+        // Decoded leniently: some servers omit `id` or `role`, or send null content.
+        let data = try await httpClient.postData(url: url, body: body, headers: requestHeaders)
+        let content = try OpenAIStreamParser.completionText(from: data)
+        return ChatResponse(content: content, finishReason: .stop, usage: nil)
     }
 
     public func chatStream(request: ChatRequest) -> AsyncThrowingStream<StreamChunk, Error> {
@@ -85,6 +86,10 @@ public actor OpenAICompatibleProvider: LLMProvider {
                         if chunk.isFinished {
                             break
                         }
+                    }
+                    // The connection closed without [DONE]: flush held-back text.
+                    if let final = parser.endOfStream() {
+                        continuation.yield(final)
                     }
                     continuation.finish()
                 } catch {

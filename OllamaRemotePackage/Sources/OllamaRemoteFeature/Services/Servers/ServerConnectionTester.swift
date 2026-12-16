@@ -9,6 +9,7 @@ public enum ServerTestResult: Equatable, Sendable {
     case unauthorized
     case noModelsEndpoint
     case unreachable(String)
+    case serverError(Int)
     case notOpenAICompatible
 
     public var message: String {
@@ -20,7 +21,9 @@ public enum ServerTestResult: Equatable, Sendable {
         case .noModelsEndpoint:
             "The server answered but doesn't list its models. You can save it anyway and type a model ID."
         case .unreachable(let detail):
-            "Can't reach the server. Check the address and that it's running. (\(detail))"
+            "Can't reach the server. Check the address and that it's running. If iOS just asked to find devices on your local network, allow it and try again. (\(detail))"
+        case .serverError(let status):
+            "The server answered with an error (HTTP \(status)). Check that it's running and has a model loaded."
         case .notOpenAICompatible:
             "This doesn't look like an OpenAI-compatible server."
         }
@@ -68,7 +71,7 @@ public struct ServerConnectionTester: Sendable {
             }
             return .ok(modelCount: list.data.count)
         default:
-            return .unreachable("HTTP \(status)")
+            return .serverError(status)
         }
     }
 

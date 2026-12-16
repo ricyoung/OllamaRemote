@@ -21,6 +21,11 @@ public struct CustomServerConfig: ProviderConfiguration, Codable, Hashable {
 
     public var apiKeyReference: String { "custom.\(id.uuidString)" }
 
+    /// The preset's symbol, or the generic server icon.
+    public var iconName: String {
+        ServerPreset.preset(withID: presetID)?.symbol ?? ProviderType.customServer.iconName
+    }
+
     public static let defaultAuthHeaderName = "Authorization"
     public static let defaultAuthPrefix = "Bearer "
 
@@ -71,18 +76,45 @@ public struct CustomServerConfig: ProviderConfiguration, Codable, Hashable {
     /// Decodes a stored list one entry at a time, skipping entries it can't
     /// read, so one bad or newer-format entry never loses the others.
     public static func decodeList(from data: Data) -> [CustomServerConfig] {
-        guard let entries = try? JSONDecoder().decode([LenientEntry].self, from: data) else {
-            return []
-        }
-        return entries.compactMap(\.config)
+        decodeStored(data).servers
     }
 
-    private struct LenientEntry: Decodable {
-        let config: CustomServerConfig?
-
-        init(from decoder: Decoder) throws {
-            config = try? CustomServerConfig(from: decoder)
+    /// The readable servers, plus the raw JSON of entries this build can't
+    /// read (for example from a newer version), so saving can keep them.
+    public static func decodeStored(_ data: Data) -> (servers: [CustomServerConfig], unreadable: [Data]) {
+        guard let entries = try? JSONSerialization.jsonObject(with: data) as? [Any] else {
+            return ([], [])
         }
+        var servers: [CustomServerConfig] = []
+        var unreadable: [Data] = []
+        for entry in entries {
+            guard let raw = try? JSONSerialization.data(withJSONObject: entry, options: [.fragmentsAllowed]) else {
+                continue
+            }
+            if let server = try? JSONDecoder().decode(CustomServerConfig.self, from: raw) {
+                servers.append(server)
+            } else if entry is [String: Any] {
+                // Keep objects from other versions; drop stray scalars.
+                unreadable.append(raw)
+            }
+        }
+        return (servers, unreadable)
+    }
+
+    /// Encodes `servers` followed by the untouched `unreadable` entries.
+    public static func encodeStored(_ servers: [CustomServerConfig], unreadable: [Data]) -> Data? {
+        var entries: [Any] = []
+        for server in servers {
+            guard let data = try? JSONEncoder().encode(server),
+                  let object = try? JSONSerialization.jsonObject(with: data) else { return nil }
+            entries.append(object)
+        }
+        for raw in unreadable {
+            if let object = try? JSONSerialization.jsonObject(with: raw) {
+                entries.append(object)
+            }
+        }
+        return try? JSONSerialization.data(withJSONObject: entries)
     }
 
     // MARK: - URL rules
@@ -115,6 +147,10 @@ public struct CustomServerConfig: ProviderConfiguration, Codable, Hashable {
             }
         } else {
             components.scheme = allowsHTTP ? "http" : "https"
+        }
+
+        if let port = components.port, !(1...65535).contains(port) {
+            throw .invalid
         }
 
         var path = components.path

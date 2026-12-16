@@ -13,6 +13,10 @@ struct NetworkScanView: View {
     @Environment(AppState.self) private var appState
     @State private var state: ScanState = .scanning
     @State private var found: [DiscoveredServer] = []
+    /// Bumped by "Search Again". A scan runs once per token, so coming back
+    /// from a server's form keeps the list instead of starting over.
+    @State private var scanToken = 0
+    @State private var completedToken: Int?
 
     var body: some View {
         List {
@@ -28,7 +32,7 @@ struct NetworkScanView: View {
                     Label("Connect to Wi-Fi to search your network.", systemImage: "wifi.slash")
                         .foregroundStyle(.secondary)
                 case .finished where found.isEmpty:
-                    Text("No servers found. Servers on other ports or networks can be added by address.")
+                    Text("No servers found. If iOS just asked to find devices on your local network, allow it and tap Search Again. Servers on other ports or networks can be added by address.")
                         .foregroundStyle(.secondary)
                 case .finished:
                     EmptyView()
@@ -48,11 +52,13 @@ struct NetworkScanView: View {
         .toolbar {
             if state != .scanning {
                 Button("Search Again") {
-                    Task { await scan() }
+                    found = []
+                    scanToken += 1
                 }
             }
         }
-        .task { await scan() }
+        // Tied to the view: leaving the screen stops the scan.
+        .task(id: scanToken) { await scan(token: scanToken) }
     }
 
     @ViewBuilder
@@ -77,17 +83,22 @@ struct NetworkScanView: View {
         }
     }
 
-    private func scan() async {
-        found = []
+    private func scan(token: Int) async {
+        guard completedToken != token else { return }
         guard let address = LocalNetworkScanner.wifiIPv4Address() else {
             state = .noWiFi
+            completedToken = token
             return
         }
         state = .scanning
         for await server in LocalNetworkScanner.scan(around: address) where !found.contains(server) {
             found.append(server)
         }
+        // Interrupted (the user opened a server): finish the scan on return,
+        // keeping what was already found.
+        guard !Task.isCancelled else { return }
         state = .finished
+        completedToken = token
     }
 
     private func useForLocalOllama(_ server: DiscoveredServer) {

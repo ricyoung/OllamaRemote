@@ -245,7 +245,7 @@ public struct ChatView: View {
                         if config.id == appState.activeProvider?.id {
                             Label(config.displayName, systemImage: "checkmark")
                         } else {
-                            Label(config.displayName, systemImage: config.type.iconName)
+                            Label(config.displayName, systemImage: config.iconName)
                         }
                     }
                 }

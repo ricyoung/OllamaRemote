@@ -36,7 +36,7 @@ public struct SettingsView: View {
                         providerDestination(for: config)
                     } label: {
                         HStack {
-                            Image(systemName: config.type.iconName)
+                            Image(systemName: config.iconName)
                                 .foregroundStyle(config.isEnabled ? .primary : .secondary)
                             Text(config.displayName)
                             Spacer()

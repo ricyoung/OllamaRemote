@@ -269,7 +269,6 @@ public final class AppState {
         return nil
     }
 
-    /// Stores an OpenRouter API key and marks the provider ready.
     // MARK: - Custom Servers
 
     /// User-added OpenAI-compatible servers, in the order they were added.
@@ -297,20 +296,25 @@ public final class AppState {
     }
 
     /// Removes a server and its Keychain entry. If it was selected, the first
-    /// enabled provider is selected instead.
+    /// ready provider (or else the first enabled one) is selected instead.
     public func deleteCustomServer(id: UUID) async {
         guard let server = customServers.first(where: { $0.id == id }) else { return }
         providerConfigurations.removeAll { $0.id == id }
         try? await KeychainService.shared.delete(key: server.apiKeyReference)
         markProviderUnconfigured(id)
         setDefaultModel(nil, for: id)
+        providerFactory.clearCache()
         if selectedProviderId == id {
-            selectedProviderId = enabledProviders.first?.id
+            if let fallback = readyProviders.first ?? enabledProviders.first {
+                // selectProvider applies the fallback's saved model and saves.
+                selectProvider(fallback.id)
+                return
+            }
+            selectedProviderId = nil
             selectedModelId = nil
             availableModels = []
         }
         saveConfigurations()
-        providerFactory.clearCache()
     }
 
     private func storeCustomServerKey(_ apiKey: String?, for server: CustomServerConfig) async throws {
@@ -326,6 +330,7 @@ public final class AppState {
         }
     }
 
+    /// Stores an OpenRouter API key and marks the provider ready.
     public func saveOpenRouterAPIKey(_ key: String) async throws {
         guard let config = openRouterConfiguration else {
             throw ModelPickerError.providerMissing(ProviderType.openRouter.displayName)

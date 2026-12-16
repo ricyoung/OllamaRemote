@@ -43,7 +43,8 @@ struct CustomServerAppStateTests {
 
         #expect(state.customServers.isEmpty)
         #expect(state.selectedProviderId != added.id)
-        #expect(state.selectedProviderId == state.enabledProviders.first?.id)
+        // Prefers a provider that is ready to chat over one that is merely enabled.
+        #expect(state.selectedProviderId == (state.readyProviders.first ?? state.enabledProviders.first)?.id)
     }
 
     @Test("A server that needs no key is ready; one that needs a key is not until one is saved")

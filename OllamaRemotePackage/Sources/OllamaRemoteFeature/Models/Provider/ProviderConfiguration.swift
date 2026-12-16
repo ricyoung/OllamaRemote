@@ -77,6 +77,14 @@ public enum AnyProviderConfiguration: Codable, Identifiable, Sendable {
         }
     }
 
+    /// The icon to show: a custom server's preset symbol, otherwise the type's.
+    public var iconName: String {
+        if case .custom(let server) = self {
+            return server.iconName
+        }
+        return type.iconName
+    }
+
     /// A copy with `isEnabled` set.
     public func settingEnabled(_ enabled: Bool) -> AnyProviderConfiguration {
         switch self {

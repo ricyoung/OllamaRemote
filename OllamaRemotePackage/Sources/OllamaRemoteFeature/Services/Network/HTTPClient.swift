@@ -54,7 +54,24 @@ public actor HTTPClient {
         return try decoder.decode(T.self, from: data)
     }
 
-    public func streamNDJSON<B: Encodable>(
+    /// Like `post`, but returns the raw body for callers that decode it themselves.
+    public func postData<B: Encodable>(
+        url: URL,
+        body: B,
+        headers: [String: String] = [:]
+    ) async throws -> Data {
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
+        request.httpBody = try encoder.encode(body)
+
+        let (data, response) = try await session.data(for: request)
+        try validateResponse(response)
+        return data
+    }
+
+        public func streamNDJSON<B: Encodable>(
         url: URL,
         body: B,
         headers: [String: String] = [:],
@@ -99,7 +116,7 @@ public actor HTTPClient {
         requestTimeout: TimeInterval? = nil
     ) -> AsyncThrowingStream<String, Error> {
         AsyncThrowingStream { continuation in
-            Task {
+            let task = Task {
                 do {
                     var request = URLRequest(url: url)
                     request.httpMethod = "POST"
@@ -121,6 +138,10 @@ public actor HTTPClient {
                 } catch {
                     continuation.finish(throwing: error)
                 }
+            }
+            // Stopping a reply cancels the request, so the server stops generating.
+            continuation.onTermination = { @Sendable _ in
+                task.cancel()
             }
         }
     }

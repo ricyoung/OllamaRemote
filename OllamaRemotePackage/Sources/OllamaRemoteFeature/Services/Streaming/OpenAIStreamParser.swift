@@ -15,6 +15,7 @@ struct OpenAIStreamParser {
     }
 
     private var thinkFilter = ThinkTagFilter()
+    private var finished = false
 
     /// Feeds one line. Returns a chunk when the line carries text or ends the
     /// stream, and nil for comments, blank lines and other events.
@@ -50,8 +51,38 @@ struct OpenAIStreamParser {
         return StreamChunk(delta: answer, reasoningDelta: reasoning, isFinished: false)
     }
 
+    /// Call when the connection closes. Returns the final chunk if the server
+    /// never sent `[DONE]` or a finish reason, so held-back text isn't lost.
+    mutating func endOfStream() -> StreamChunk? {
+        finished ? nil : finish()
+    }
+
+    /// The answer text of a non-streamed completion. Lenient like the stream:
+    /// `id`, `role` and `content` may be missing or null.
+    static func completionText(from data: Data) throws -> String {
+        let completion = try JSONDecoder().decode(Completion.self, from: data)
+        if let message = completion.error?.message {
+            throw StreamError.server(message)
+        }
+        return ThinkTagFilter.strip(completion.choices?.first?.message?.content ?? "")
+    }
+
+    private struct Completion: Decodable {
+        let choices: [Choice]?
+        let error: Event.ErrorBody?
+
+        struct Choice: Decodable {
+            let message: Message?
+        }
+
+        struct Message: Decodable {
+            let content: String?
+        }
+    }
+
     /// Flushes held-back text when the stream ends.
     private mutating func finish() -> StreamChunk {
+        finished = true
         let answer = thinkFilter.finish()
         return StreamChunk(delta: answer, reasoningDelta: thinkFilter.takeReasoning(), isFinished: true)
     }

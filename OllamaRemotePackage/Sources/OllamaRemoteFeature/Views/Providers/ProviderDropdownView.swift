@@ -29,7 +29,7 @@ public struct ProviderDropdownView: View {
                     }
                 } label: {
                     HStack {
-                        Label(config.displayName, systemImage: config.type.iconName)
+                        Label(config.displayName, systemImage: config.iconName)
                         if config.id == appState.selectedProviderId {
                             Image(systemName: "checkmark")
                         }
@@ -45,7 +45,7 @@ public struct ProviderDropdownView: View {
                             .fill(providerColor.gradient)
                             .frame(width: 24, height: 24)
 
-                        Image(systemName: provider.type.iconName)
+                        Image(systemName: provider.iconName)
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(.white)
                     }

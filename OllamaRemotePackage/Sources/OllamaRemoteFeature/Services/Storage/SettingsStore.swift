@@ -65,11 +65,15 @@ public final class SettingsStore: @unchecked Sendable {
 
     public func loadCustomServers() -> [CustomServerConfig] {
         guard let data = defaults.data(forKey: Keys.customServers) else { return [] }
-        return CustomServerConfig.decodeList(from: data)
+        return CustomServerConfig.decodeStored(data).servers
     }
 
+    /// Saves `servers`, keeping any stored entries this build can't read (for
+    /// example from a newer version) instead of dropping them.
     public func saveCustomServers(_ servers: [CustomServerConfig]) {
-        if let data = try? encoder.encode(servers) {
+        let unreadable = defaults.data(forKey: Keys.customServers)
+            .map { CustomServerConfig.decodeStored($0).unreadable } ?? []
+        if let data = CustomServerConfig.encodeStored(servers, unreadable: unreadable) {
             defaults.set(data, forKey: Keys.customServers)
         }
     }

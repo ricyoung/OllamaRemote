@@ -27,11 +27,22 @@ struct ServerFormView: View {
     @State private var phase: Phase = .idle
     @State private var pendingConfig: CustomServerConfig?
     @State private var showDeleteConfirmation = false
+    @State private var isEnabled: Bool
 
     init(mode: Mode, draft: ServerDraft, onFinished: (() -> Void)? = nil) {
         self.mode = mode
         self.onFinished = onFinished
         _draft = State(initialValue: draft)
+        if case .edit(let server) = mode {
+            _isEnabled = State(initialValue: server.isEnabled)
+        } else {
+            _isEnabled = State(initialValue: true)
+        }
+    }
+
+    /// True while editing a server whose key is stored and still wanted.
+    private var keepsStoredKey: Bool {
+        editing?.requiresAPIKey == true && draft.requiresAPIKey
     }
 
     private var editing: CustomServerConfig? {
@@ -47,6 +58,9 @@ struct ServerFormView: View {
         Form {
             Section {
                 TextField("Name", text: $draft.name, prompt: Text("e.g. Mac Studio LM Studio"))
+                if editing != nil {
+                    Toggle("Enabled", isOn: $isEnabled)
+                }
                 TextField("Address", text: $draft.urlText, prompt: Text("192.168.1.20:1234 or https://…"))
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
@@ -130,7 +144,7 @@ struct ServerFormView: View {
     private var apiKeySection: some View {
         Section {
             SecureField(
-                editing?.requiresAPIKey == true ? "Saved — leave blank to keep" : "API key",
+                keepsStoredKey ? "Saved — leave blank to keep" : "API key",
                 text: $draft.apiKey
             )
             .textInputAutocapitalization(.never)
@@ -151,7 +165,7 @@ struct ServerFormView: View {
                 }
             }
 
-            if editing?.requiresAPIKey == true {
+            if keepsStoredKey {
                 Button("Remove Saved Key", role: .destructive) {
                     draft.apiKey = ""
                     draft.requiresAPIKey = false
@@ -165,6 +179,9 @@ struct ServerFormView: View {
     }
 
     private var keyFooter: String {
+        if editing?.requiresAPIKey == true, !draft.requiresAPIKey, draft.trimmedAPIKey.isEmpty {
+            return "The saved key will be removed when you save."
+        }
         if let preset, !draft.trimmedAPIKey.isEmpty, !preset.keyLooksValid(draft.trimmedAPIKey) {
             return "This doesn't look like a \(preset.name) key. It will still be saved."
         }
@@ -179,15 +196,25 @@ struct ServerFormView: View {
     private func testAndSave() async {
         let config: CustomServerConfig
         do {
-            config = try draft.makeConfig(id: editing?.id ?? UUID(), isEnabled: editing?.isEnabled ?? true)
+            config = try draft.makeConfig(id: editing?.id ?? UUID(), isEnabled: isEnabled)
         } catch {
             phase = .error(error.errorDescription ?? "Check the address.")
             return
         }
 
+        let key = await keyForTest(config)
+        if draft.needsKeyBeforeTesting(hasStoredKey: key != nil) {
+            phase = .error(
+                editing?.requiresAPIKey == true
+                    ? "Enter the API key again for the new address."
+                    : "Paste your API key first."
+            )
+            return
+        }
+
         phase = .testing
         var headers: [String: String] = [:]
-        if config.requiresAPIKey, let key = await keyForTest(config) {
+        if config.requiresAPIKey, let key {
             headers[config.authHeaderName] = config.authPrefix + key
         }
         let result = await ServerConnectionTester().test(baseURL: config.baseURL, headers: headers)
@@ -200,10 +227,15 @@ struct ServerFormView: View {
         }
     }
 
-    /// The typed key, or the stored one when editing and the field is blank.
+    /// The typed key, or the stored one when editing with the field blank. A
+    /// stored key is only sent back to the address it was saved for.
     private func keyForTest(_ config: CustomServerConfig) async -> String? {
         if !draft.trimmedAPIKey.isEmpty {
             return draft.trimmedAPIKey
+        }
+        guard keepsStoredKey, let editing,
+              ServerDraft.mayReuseStoredKey(from: editing.baseURL, to: config.baseURL) else {
+            return nil
         }
         let stored = try? await KeychainService.shared.retrieve(key: config.apiKeyReference)
         return stored ?? nil

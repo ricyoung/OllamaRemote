@@ -44,6 +44,20 @@ public struct ServerDraft: Equatable, Sendable {
         return draft
     }
 
+    /// True when the server needs a key and there is neither a typed one nor
+    /// a stored one to use, so testing would only end in "rejected".
+    public func needsKeyBeforeTesting(hasStoredKey: Bool) -> Bool {
+        requiresAPIKey && trimmedAPIKey.isEmpty && !hasStoredKey
+    }
+
+    /// A stored key may be sent only to the server it was saved for: the same
+    /// scheme, host and port. Editing the address means typing the key again.
+    public static func mayReuseStoredKey(from original: URL, to new: URL) -> Bool {
+        original.scheme?.lowercased() == new.scheme?.lowercased()
+            && original.host()?.lowercased() == new.host()?.lowercased()
+            && original.port == new.port
+    }
+
     public var trimmedAPIKey: String {
         apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
     }
