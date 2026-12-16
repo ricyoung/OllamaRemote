@@ -24,6 +24,14 @@ public struct ServerDraft: Equatable, Sendable {
         return draft
     }
 
+    public static func from(discovered server: DiscoveredServer) -> ServerDraft {
+        var draft = ServerDraft()
+        draft.name = "\(server.kind.displayName) on \(server.host)"
+        draft.urlText = server.baseURL.absoluteString
+        draft.discoveredKind = server.kind.displayName
+        return draft
+    }
+
     public static func from(server: CustomServerConfig) -> ServerDraft {
         var draft = ServerDraft()
         draft.name = server.displayName

@@ -13,6 +13,17 @@ struct AddServerView: View {
                         .foregroundStyle(.secondary)
                 }
 
+                Section {
+                    NavigationLink {
+                        NetworkScanView(onFinished: { dismiss() })
+                    } label: {
+                        Label("Find on My Network", systemImage: "wifi")
+                    }
+                    .accessibilityIdentifier("findOnNetwork")
+                } footer: {
+                    Text("Finds Ollama, LM Studio, llama.cpp, vLLM and Jan on this Wi-Fi network.")
+                }
+
                 Section("Services") {
                     ForEach(ServerPreset.all) { preset in
                         NavigationLink {
