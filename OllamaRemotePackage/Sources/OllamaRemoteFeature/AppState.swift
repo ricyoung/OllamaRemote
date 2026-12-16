@@ -54,6 +54,9 @@ public final class AppState {
         case .appleIntelligence:
             // Apple Intelligence is ready if available on this device
             return AppleIntelligenceProvider.isAvailable
+        case .customServer:
+            guard case .custom(let server) = config else { return false }
+            return !server.requiresAPIKey || configuredProviderIds.contains(config.id.uuidString)
         }
     }
 
@@ -88,6 +91,7 @@ public final class AppState {
 
     public func loadConfigurations() {
         providerConfigurations = settingsStore.loadProviderConfigurations()
+            + settingsStore.loadCustomServers().map { .custom($0) }
         let savedId = settingsStore.loadSelectedProviderId()
 
         // Use saved ID if that provider is enabled, otherwise use first enabled provider
@@ -99,7 +103,8 @@ public final class AppState {
     }
 
     public func saveConfigurations() {
-        settingsStore.saveProviderConfigurations(providerConfigurations)
+        settingsStore.saveProviderConfigurations(providerConfigurations.filter { $0.type != .customServer })
+        settingsStore.saveCustomServers(customServers)
         settingsStore.saveSelectedProviderId(selectedProviderId)
     }
 
@@ -265,6 +270,62 @@ public final class AppState {
     }
 
     /// Stores an OpenRouter API key and marks the provider ready.
+    // MARK: - Custom Servers
+
+    /// User-added OpenAI-compatible servers, in the order they were added.
+    public var customServers: [CustomServerConfig] {
+        providerConfigurations.compactMap { config in
+            if case .custom(let server) = config { return server }
+            return nil
+        }
+    }
+
+    /// Saves a new server, stores its key in the Keychain, and selects it.
+    public func addCustomServer(_ server: CustomServerConfig, apiKey: String?) async throws {
+        try await storeCustomServerKey(apiKey, for: server)
+        providerConfigurations.append(.custom(server))
+        saveConfigurations()
+        providerFactory.clearCache()
+        selectProvider(server.id)
+    }
+
+    /// Saves changes to an existing server. A nil or empty `apiKey` keeps the
+    /// stored key; turning off "requires key" removes it.
+    public func updateCustomServer(_ server: CustomServerConfig, apiKey: String?) async throws {
+        try await storeCustomServerKey(apiKey, for: server)
+        updateProviderConfiguration(.custom(server))
+    }
+
+    /// Removes a server and its Keychain entry. If it was selected, the first
+    /// enabled provider is selected instead.
+    public func deleteCustomServer(id: UUID) async {
+        guard let server = customServers.first(where: { $0.id == id }) else { return }
+        providerConfigurations.removeAll { $0.id == id }
+        try? await KeychainService.shared.delete(key: server.apiKeyReference)
+        markProviderUnconfigured(id)
+        setDefaultModel(nil, for: id)
+        if selectedProviderId == id {
+            selectedProviderId = enabledProviders.first?.id
+            selectedModelId = nil
+            availableModels = []
+        }
+        saveConfigurations()
+        providerFactory.clearCache()
+    }
+
+    private func storeCustomServerKey(_ apiKey: String?, for server: CustomServerConfig) async throws {
+        guard server.requiresAPIKey else {
+            try? await KeychainService.shared.delete(key: server.apiKeyReference)
+            markProviderUnconfigured(server.id)
+            return
+        }
+        let trimmed = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !trimmed.isEmpty {
+            try await KeychainService.shared.store(key: server.apiKeyReference, value: trimmed)
+            markProviderConfigured(server.id)
+        }
+    }
+
     public func saveOpenRouterAPIKey(_ key: String) async throws {
         guard let config = openRouterConfiguration else {
             throw ModelPickerError.providerMissing(ProviderType.openRouter.displayName)

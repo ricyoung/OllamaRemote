@@ -60,6 +60,12 @@ public struct ProviderSettingsView: View {
                 onDeviceSection
             case .appleIntelligence:
                 appleIntelligenceSection
+            case .custom:
+                // Custom servers are edited in their own form (Settings → Providers).
+                Section {
+                    Text("Edit this server from Settings → Providers.")
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Section {
@@ -554,7 +560,7 @@ public struct ProviderSettingsView: View {
             }
         case .onDevice:
             break // No additional configuration needed
-        case .appleIntelligence:
+        case .appleIntelligence, .custom:
             break // No additional configuration needed
         }
     }
@@ -614,7 +620,7 @@ public struct ProviderSettingsView: View {
             }
             return .openClaw(config)
 
-        case .onDevice, .appleIntelligence:
+        case .onDevice, .appleIntelligence, .custom:
             return configuration
         }
     }
@@ -705,6 +711,11 @@ public struct ProviderSettingsView: View {
             config.displayName = displayName
             config.isEnabled = isEnabled
             updatedConfig = .appleIntelligence(config)
+
+        case .custom(var config):
+            config.displayName = displayName
+            config.isEnabled = isEnabled
+            updatedConfig = .custom(config)
         }
 
         appState.updateProviderConfiguration(updatedConfig)
@@ -761,7 +772,7 @@ public struct ProviderSettingsView: View {
         case .onDevice:
             testConfig = configuration
 
-        case .appleIntelligence:
+        case .appleIntelligence, .custom:
             testConfig = configuration
         }
 

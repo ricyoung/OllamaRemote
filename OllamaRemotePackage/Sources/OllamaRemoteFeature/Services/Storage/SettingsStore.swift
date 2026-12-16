@@ -3,12 +3,16 @@ import Foundation
 public final class SettingsStore: @unchecked Sendable {
     public static let shared = SettingsStore()
 
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
     private enum Keys {
         static let providerConfigs = "providerConfigurations"
+        /// Custom servers live apart from `providerConfigs`: that array uses
+        /// synthesized Codable, so an unknown case would fail the whole decode in
+        /// an older build and reset every built-in provider.
+        static let customServers = "customServerConfigurations"
         static let selectedProviderId = "selectedProviderId"
         static let autoSaveChats = "autoSaveChats"
         static let fontSizeOffset = "fontSizeOffset"
@@ -21,7 +25,14 @@ public final class SettingsStore: @unchecked Sendable {
         static let keepScreenOn = "keepScreenOn"
     }
 
-    private init() {}
+    private convenience init() {
+        self.init(defaults: .standard)
+    }
+
+    /// For tests: a store backed by its own `UserDefaults` suite.
+    init(defaults: UserDefaults) {
+        self.defaults = defaults
+    }
 
     public func loadProviderConfigurations() -> [AnyProviderConfiguration] {
         guard let data = defaults.data(forKey: Keys.providerConfigs),
@@ -50,6 +61,17 @@ public final class SettingsStore: @unchecked Sendable {
         }
 
         return updatedConfigs.isEmpty ? defaultConfigurations() : updatedConfigs
+    }
+
+    public func loadCustomServers() -> [CustomServerConfig] {
+        guard let data = defaults.data(forKey: Keys.customServers) else { return [] }
+        return CustomServerConfig.decodeList(from: data)
+    }
+
+    public func saveCustomServers(_ servers: [CustomServerConfig]) {
+        if let data = try? encoder.encode(servers) {
+            defaults.set(data, forKey: Keys.customServers)
+        }
     }
 
     public func saveProviderConfigurations(_ configs: [AnyProviderConfiguration]) {

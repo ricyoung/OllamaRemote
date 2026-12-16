@@ -115,6 +115,8 @@ public struct ConversationRowView: View {
             return .orange
         case .openClaw:
             return .mint
+        case .customServer:
+            return .teal
         }
     }
 

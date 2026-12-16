@@ -41,6 +41,8 @@ public struct InspectorView: View {
                         LabeledContent("Endpoint", value: "Ollama Cloud")
                     } else if provider.type == .onDevice {
                         LabeledContent("Endpoint", value: "On this device (MLX)")
+                    } else if case .custom(let server) = provider {
+                        LabeledContent("Endpoint", value: server.baseURL.host() ?? "Custom server")
                     }
                 }
             }
@@ -101,6 +103,7 @@ public struct InspectorView: View {
         case .ollamaCloud: return .cyan
         case .openRouter: return .orange
         case .openClaw: return .mint
+        case .customServer: return .teal
         }
     }
 }

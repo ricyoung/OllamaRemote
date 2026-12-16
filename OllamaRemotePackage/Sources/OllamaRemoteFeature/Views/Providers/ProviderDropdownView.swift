@@ -15,6 +15,7 @@ public struct ProviderDropdownView: View {
         case .ollamaCloud: return .cyan
         case .openRouter: return .orange
         case .openClaw: return .mint
+        case .customServer: return .teal
         }
     }
 
