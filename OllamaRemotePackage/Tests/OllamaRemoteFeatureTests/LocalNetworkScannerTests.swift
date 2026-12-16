@@ -5,13 +5,15 @@ import Testing
 @Suite("Local Network Scanner")
 struct LocalNetworkScannerTests {
 
-    @Test("The /24 around the device, without itself, .0 or .255")
+    @Test("The whole /24 around the device, including itself, without .0 or .255")
     func hostsAround() {
+        // The device's own address is included: on the Simulator it is the Mac,
+        // where LM Studio or Ollama usually run.
         let hosts = LocalNetworkScanner.hosts(around: "10.10.0.51")
-        #expect(hosts.count == 253)
+        #expect(hosts.count == 254)
+        #expect(hosts.first == "10.10.0.51")
         #expect(hosts.contains("10.10.0.1"))
         #expect(hosts.contains("10.10.0.254"))
-        #expect(!hosts.contains("10.10.0.51"))
         #expect(!hosts.contains("10.10.0.0"))
         #expect(!hosts.contains("10.10.0.255"))
     }

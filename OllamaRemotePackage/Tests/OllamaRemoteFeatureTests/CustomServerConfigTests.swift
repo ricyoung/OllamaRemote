@@ -41,7 +41,13 @@ struct CustomServerURLTests {
         #expect(url.absoluteString == "http://100.101.102.103:11434/v1")
     }
 
-    @Test("http to a named host is refused with a clear message")
+    @Test("localhost and single-word names (Tailscale MagicDNS short names) use http")
+    func shortNamesAllowHTTP() throws {
+        #expect(try CustomServerConfig.normalizedBaseURL(from: "localhost:1234").absoluteString == "http://localhost:1234/v1")
+        #expect(try CustomServerConfig.normalizedBaseURL(from: "http://macstudio:11434").absoluteString == "http://macstudio:11434/v1")
+    }
+
+        @Test("http to a named host is refused with a clear message")
     func rejectsHTTPNamedHost() {
         #expect(throws: ServerURLError.insecureHostname("ai.example.com")) {
             try CustomServerConfig.normalizedBaseURL(from: "http://ai.example.com")
@@ -58,6 +64,7 @@ struct CustomServerURLTests {
 
     @Test("Hosts that may use plain http", arguments: [
         ("10.0.0.1", true), ("100.64.0.1", true), ("::1", true), ("studio.local", true),
+        ("localhost", true), ("macstudio", true),
         ("ai.example.com", false), ("localhost.example", false), ("", false)
     ])
     func localOrIPHosts(host: String, expected: Bool) {

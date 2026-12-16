@@ -208,7 +208,7 @@
 - **Ollama hits:** `NetworkScanView` offers **Use for Local Ollama**, which updates the existing `.local` config's host and port, as well as **Add as Server**.
 
 - [ ] **Step 1: Write the failing tests**
-  - `hostsAround`: `hosts(around: "10.10.0.51")` has 253 entries, contains `"10.10.0.1"` and `"10.10.0.254"`, and contains neither `"10.10.0.51"` nor `.0`/`.255`.
+  - `hostsAround`: `hosts(around: "10.10.0.51")` has 254 entries, starts with `"10.10.0.51"` (the Simulator's own address is the Mac), contains `"10.10.0.1"` and `"10.10.0.254"`, and contains neither `.0` nor `.255`.
   - `hostsAroundInvalid`: `"nonsense"` gives `[]`.
   - `classifyOllama`: `{"models":[{"name":"a"},{"name":"b"}]}` gives 2.
   - `classifyOpenAI`: `{"data":[{"id":"x"}]}` gives 1 for `.lmStudio`.

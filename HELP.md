@@ -118,7 +118,7 @@ Any server that speaks the OpenAI chat API can be added. Go to **Settings → Pr
 **Test & Save** checks the server before saving and tells you what's wrong if it can't connect: wrong key, server not reachable, or not an OpenAI-compatible server.
 
 **http or https?**
-- Plain `http://` works for IP addresses, including Tailscale `100.x` addresses, and for `.local` names.
+- Plain `http://` works for IP addresses (including Tailscale `100.x`), `.local` names, and single-word names like `localhost` or a Tailscale short name.
 - Any other address needs `https://`.
 - Self-signed certificates aren't supported yet.
 

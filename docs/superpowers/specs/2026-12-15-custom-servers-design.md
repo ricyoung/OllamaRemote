@@ -98,7 +98,7 @@ Every path ends with **Test & Save**:
 
 ### Security and privacy
 - Keys go only into the Keychain. The redaction in `DiagnosticsStore` also covers the new provider.
-- **Plain `http://`** is allowed for any IP address, including Tailscale `100.x`, and for `.local` names. ATS does not apply to IP-address connections, which is why Local Ollama works today without ATS keys. Add `NSAllowsLocalNetworking` for `.local` names. A hostname such as `ai.company.com` or a MagicDNS `*.ts.net` name must use https, unless the answer to open question 3 says otherwise.
+- **Plain `http://`** is allowed for any IP address (including Tailscale `100.x`), `.local` names and single-word names such as `localhost` or a MagicDNS short name. ATS does not apply to IP-address connections, which is why Local Ollama works today without ATS keys. Add `NSAllowsLocalNetworking` for `.local` names. A hostname such as `ai.company.com` or a MagicDNS `*.ts.net` name must use https, unless the answer to open question 3 says otherwise.
 - **Self-signed certificates:** not supported in this version unless open question 3 says the internal servers need them.
 - The scan never leaves the device's own /24 subnet and runs only when the user taps.
 

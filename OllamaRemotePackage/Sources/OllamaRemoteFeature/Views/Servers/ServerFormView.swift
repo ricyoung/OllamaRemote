@@ -55,7 +55,7 @@ struct ServerFormView: View {
             } header: {
                 Text("Server")
             } footer: {
-                Text("Plain http works for IP addresses and .local names. Other addresses need https.")
+                Text("Plain http works for IP addresses, .local names and single-word names like localhost. Other addresses need https.")
             }
 
             apiKeySection

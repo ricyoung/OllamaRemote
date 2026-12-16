@@ -127,12 +127,14 @@ public struct CustomServerConfig: ProviderConfiguration, Codable, Hashable {
         return url
     }
 
-    /// True for IPv4 and IPv6 literals (including Tailscale 100.x) and `.local`
-    /// names: the hosts iOS lets the app reach over plain http.
+    /// True for IPv4 and IPv6 literals (including Tailscale 100.x), `.local`
+    /// names, and single-word names such as `localhost` or a Tailscale MagicDNS
+    /// short name: the hosts iOS lets the app reach over plain http
+    /// (`NSAllowsLocalNetworking` covers unqualified names and `.local`).
     public static func isLocalOrIPHost(_ host: String) -> Bool {
         let bare = host.trimmingCharacters(in: CharacterSet(charactersIn: "[]")).lowercased()
         guard !bare.isEmpty else { return false }
-        if bare.hasSuffix(".local") {
+        if bare.hasSuffix(".local") || !bare.contains(".") {
             return true
         }
         var ipv4 = in_addr()
@@ -153,7 +155,7 @@ public enum ServerURLError: LocalizedError, Equatable, Sendable {
         case .invalid:
             "That doesn't look like a server address. Try something like 192.168.1.20:1234."
         case .insecureHostname(let host):
-            "Use https:// for \(host). Plain http only works for IP addresses and .local names."
+            "Use https:// for \(host). Plain http only works for IP addresses, .local names and single-word names like localhost."
         }
     }
 }
