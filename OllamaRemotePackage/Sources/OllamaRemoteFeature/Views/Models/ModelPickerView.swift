@@ -13,6 +13,7 @@ public struct ModelPickerView: View {
     @State private var showAllFree = false
     @State private var paidModelToConfirm: CloudModelPick?
     @State private var errorMessage: String?
+    @State private var showAddServer = false
 
     enum CatalogState {
         case loading
@@ -37,6 +38,19 @@ public struct ModelPickerView: View {
                 appleIntelligenceSection
                 onDeviceSection
                 cloudSection
+
+                Section {
+                    Button {
+                        showAddServer = true
+                    } label: {
+                        Label("Add Your Own Server", systemImage: "server.rack")
+                    }
+                } footer: {
+                    Text("LM Studio, llama.cpp, vLLM, Groq, or any OpenAI-compatible server.")
+                }
+            }
+            .sheet(isPresented: $showAddServer) {
+                AddServerView()
             }
             .navigationTitle("Choose a Model")
             .navigationBarTitleDisplayMode(.inline)

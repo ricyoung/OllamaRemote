@@ -9,6 +9,7 @@ public struct SettingsView: View {
     @AppStorage("diagnosticsUnlocked") private var diagnosticsUnlocked = false
     @State private var versionTapCount = 0
     @State private var showModelPicker = false
+    @State private var showAddServer = false
 
     public init() {}
 
@@ -29,10 +30,10 @@ public struct SettingsView: View {
                 ModelPickerView()
             }
 
-            Section("Providers") {
+            Section {
                 ForEach(appState.providerConfigurations) { config in
                     NavigationLink {
-                        ProviderSettingsView(configuration: config)
+                        providerDestination(for: config)
                     } label: {
                         HStack {
                             Image(systemName: config.type.iconName)
@@ -47,6 +48,20 @@ public struct SettingsView: View {
                         }
                     }
                 }
+
+                Button {
+                    showAddServer = true
+                } label: {
+                    Label("Add Server…", systemImage: "plus.circle")
+                }
+                .accessibilityIdentifier("addServerButton")
+            } header: {
+                Text("Providers")
+            } footer: {
+                Text("Add LM Studio, llama.cpp, vLLM, a hosted service like Groq, or your own OpenAI-compatible server.")
+            }
+            .sheet(isPresented: $showAddServer) {
+                AddServerView()
             }
 
             Section {
@@ -418,6 +433,16 @@ public struct SettingsView: View {
         case 1: return "A⁺¹"
         case 2: return "A⁺²"
         default: return "A"
+        }
+    }
+
+    /// Custom servers open their own form; built-in providers their settings.
+    @ViewBuilder
+    private func providerDestination(for config: AnyProviderConfiguration) -> some View {
+        if case .custom(let server) = config {
+            ServerFormView(mode: .edit(server), draft: .from(server: server))
+        } else {
+            ProviderSettingsView(configuration: config)
         }
     }
 
