@@ -21,6 +21,7 @@ public struct ProviderSettingsView: View {
     @State private var isLoadingModels = false
     @State private var modelLoadError: String?
     @State private var selectedDefaultModelId: String?
+    @State private var showModelBrowser = false
     @State private var manualModelId: String = ""
     @State private var openClawSnapshot: OpenClawDiagnosticsSnapshot?
     @State private var isProbingGateway = false
@@ -128,35 +129,25 @@ public struct ProviderSettingsView: View {
                     }
 
                     if !availableModels.isEmpty {
-                        Picker("Default Model", selection: $selectedDefaultModelId) {
-                            Text("None").tag(nil as String?)
-                            if configuration.type == .openRouter {
-                                let freeModels = availableModels.filter { $0.isFree }
-                                let paidModels = availableModels.filter { !$0.isFree }
-
-                                if !freeModels.isEmpty {
-                                    Section("Free Models") {
-                                        ForEach(freeModels) { model in
-                                            Text(model.name).tag(model.id as String?)
-                                        }
-                                    }
-                                }
-
-                                if !paidModels.isEmpty {
-                                    Section("Paid Models") {
-                                        ForEach(paidModels) { model in
-                                            Text(model.name).tag(model.id as String?)
-                                        }
-                                    }
-                                }
-                            } else {
-                                ForEach(availableModels) { model in
-                                    Text(model.name).tag(model.id as String?)
-                                }
+                        Button {
+                            showModelBrowser = true
+                        } label: {
+                            LabeledContent("Default Model") {
+                                Text(defaultModelLabel)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
                             }
                         }
-                        .onChange(of: selectedDefaultModelId) { _, newValue in
-                            manualModelId = newValue ?? ""
+                        .sheet(isPresented: $showModelBrowser) {
+                            ModelBrowserView(
+                                models: availableModels,
+                                selectedID: selectedDefaultModelId,
+                                showsFreeFilter: configuration.type == .openRouter,
+                                allowsNone: true
+                            ) { model in
+                                selectedDefaultModelId = model?.id
+                                manualModelId = model?.id ?? ""
+                            }
                         }
                     } else {
                         Text("If model listing is unavailable, enter the model or agent ID manually.")
@@ -876,7 +867,12 @@ public struct ProviderSettingsView: View {
         isProbingGateway = false
     }
 
-    private var manualModelPlaceholder: String {
+    private var defaultModelLabel: String {
+        guard let id = selectedDefaultModelId else { return "None" }
+        return availableModels.first { $0.id == id }?.name ?? id
+    }
+
+        private var manualModelPlaceholder: String {
         switch configuration.type {
         case .openClaw:
             "Model or agent ID (e.g. openclaw:agent-id)"

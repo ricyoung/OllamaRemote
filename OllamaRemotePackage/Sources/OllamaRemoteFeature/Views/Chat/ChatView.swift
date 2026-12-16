@@ -8,6 +8,7 @@ public struct ChatView: View {
 
     @State private var showShareSheet = false
     @State private var showModelEntryAlert = false
+    @State private var showModelBrowser = false
     @State private var manualModelEntry = ""
     @FocusState private var isInputFocused: Bool
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -70,6 +71,17 @@ public struct ChatView: View {
         }
         .sheet(isPresented: $showShareSheet) {
             ShareSheet(items: [exportConversation()])
+        }
+        .sheet(isPresented: $showModelBrowser) {
+            ModelBrowserView(
+                models: appState.availableModels,
+                selectedID: appState.selectedModelId,
+                showsFreeFilter: appState.activeProvider?.type == .openRouter
+            ) { model in
+                if let model {
+                    selectModel(model.id)
+                }
+            }
         }
         .onKeyPress(.escape) {
             if session.isStreaming {
@@ -162,57 +174,6 @@ public struct ChatView: View {
 
     // MARK: - Provider and model menus
 
-    /// Model choices for the active provider, shared by the iPad header and the
-    /// compact title menu.
-    @ViewBuilder
-    private var modelMenuItems: some View {
-        if appState.activeProvider?.type == .openRouter {
-            let freeModels = appState.availableModels.filter { $0.isFree }
-            let paidModels = appState.availableModels.filter { !$0.isFree }
-            if !freeModels.isEmpty {
-                Section("Free Models") {
-                    modelButtons(freeModels)
-                }
-            }
-            if !paidModels.isEmpty {
-                Section("Paid Models") {
-                    modelButtons(paidModels)
-                }
-            }
-        } else {
-            let loaded = appState.availableModels.filter { $0.isLoaded == true }
-            let others = appState.availableModels.filter { $0.isLoaded != true }
-            // Models already in memory answer right away; list them first.
-            if !loaded.isEmpty {
-                Section("Loaded in Memory") {
-                    modelButtons(loaded)
-                }
-            }
-            if !others.isEmpty {
-                Section(loaded.isEmpty ? "Models" : "Other Models") {
-                    modelButtons(others)
-                }
-            }
-        }
-    }
-
-    private func modelButtons(_ models: [LLMModel]) -> some View {
-        ForEach(models) { model in
-            Button {
-                selectModel(model.id)
-            } label: {
-                if model.id == appState.selectedModelId {
-                    Label(model.name, systemImage: "checkmark")
-                } else if model.isLoaded == true {
-                    Label(model.name, systemImage: "bolt.fill")
-                } else {
-                    Text(model.name)
-                }
-            }
-            .accessibilityValue(model.isLoaded == true ? "Loaded in memory" : "")
-        }
-    }
-
     private func selectModel(_ modelId: String) {
         appState.selectedModelId = modelId
         if let providerId = appState.activeProvider?.id {
@@ -259,7 +220,9 @@ public struct ChatView: View {
                     showModelEntryAlert = true
                 }
             } else {
-                modelMenuItems
+                Button("Choose Model…", systemImage: "cube") {
+                    showModelBrowser = true
+                }
             }
         } label: {
             VStack(spacing: 1) {
@@ -296,8 +259,8 @@ public struct ChatView: View {
                     .scaleEffect(0.8)
             } else if !appState.availableModels.isEmpty {
                 @Bindable var state = appState
-                Menu {
-                    modelMenuItems
+                Button {
+                    showModelBrowser = true
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "cube.fill")
