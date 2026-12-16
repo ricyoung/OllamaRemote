@@ -1,5 +1,21 @@
 # Release Notes
 
+## 2.2 (in progress)
+
+### App Store "What's New" (Suggested)
+- New: Add your own servers. Connect LM Studio, llama.cpp, vLLM, Jan, Groq, Together, DeepSeek, Mistral, Fireworks, OpenAI, or any OpenAI-compatible server.
+- New: Connect OpenRouter with one tap, with no API key to copy.
+- New: Find on My Network finds AI servers on your Wi-Fi automatically.
+- New: The model menu shows which Ollama models are already loaded.
+- New: A "Thinking…" view for reasoning models, with the reasoning tucked away.
+- Fixed: Long replies could freeze the chat.
+- Improved: VoiceOver labels and larger tap targets.
+
+### Issues Addressed
+- #18 Connect to any OpenAI-compatible endpoint
+- #4 Indicate if a model is preloaded
+- #13 Screen froze in a conversation
+
 ## 2.1
 
 ### App Store "What's New" (Suggested)

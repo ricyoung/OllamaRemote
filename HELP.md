@@ -9,6 +9,7 @@ This guide will help you get started with OllamaRemote and troubleshoot common i
   - [OpenRouter (Easiest)](#openrouter-easiest)
   - [Local Ollama](#local-ollama)
   - [Ollama Cloud](#ollama-cloud)
+  - [Custom Servers](#custom-servers-lm-studio-llamacpp-vllm-groq-your-own)
 - [Using the App](#using-the-app)
 - [Troubleshooting](#troubleshooting)
 - [Tips & Tricks](#tips--tricks)
@@ -104,6 +105,24 @@ Connect to Ollama's cloud service for remote access.
 5. **Tap Save**
 
 ---
+
+### Custom Servers (LM Studio, llama.cpp, vLLM, Groq, your own…)
+
+Any server that speaks the OpenAI chat API can be added. Go to **Settings → Providers → Add Server…** or **Choose a Model → Add Your Own Server**. There are four ways in, from fewest taps to most:
+
+1. **Connect OpenRouter.** Sign in and approve. OpenRouter sends the app a key, so there's nothing to copy.
+2. **Find on My Network.** Searches your Wi-Fi for Ollama (port 11434), LM Studio (1234), llama.cpp (8080), vLLM (8000) and Jan (1337). Tap a result to add it. An Ollama result updates your Local Ollama provider.
+3. **Services.** Pick OpenAI, Groq, Together, DeepSeek, Mistral or Fireworks, and the address is filled in. Tap **Get a Key** to open that service's key page, copy your key, come back and tap **Paste**.
+4. **Enter an Address.** For anything else, type the address, e.g. `192.168.1.20:1234` or `https://ai.example.com`. The app adds `/v1` if there's no path.
+
+**Test & Save** checks the server before saving and tells you what's wrong if it can't connect: wrong key, server not reachable, or not an OpenAI-compatible server.
+
+**http or https?**
+- Plain `http://` works for IP addresses, including Tailscale `100.x` addresses, and for `.local` names.
+- Any other address needs `https://`.
+- Self-signed certificates aren't supported yet.
+
+**Different key header?** Open **Advanced** in the server form to send the key in another header, such as `X-API-Key`, or without the "Bearer" prefix.
 
 ## Using the App
 
