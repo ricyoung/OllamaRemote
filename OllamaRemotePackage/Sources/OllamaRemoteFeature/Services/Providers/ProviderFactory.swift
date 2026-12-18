@@ -58,6 +58,12 @@ public final class ProviderFactory {
             provider = OnDeviceProvider()
         case .appleIntelligence(let config):
             provider = AppleIntelligenceProvider(configuration: config)
+        case .custom(let config):
+            provider = OpenAICompatibleProvider(
+                configuration: config,
+                httpClient: httpClient,
+                keychainService: keychainService
+            )
         }
         return provider
     }

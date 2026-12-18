@@ -10,6 +10,9 @@ public final class Message {
     public var isStreaming: Bool
     public var tokenCount: Int?
     public var modelUsed: String?
+    /// The model's reasoning, if it thought before answering. Optional so
+    /// existing stores migrate without a schema version bump.
+    public var reasoning: String?
 
     @Relationship(inverse: \Conversation.messages)
     public var conversation: Conversation?

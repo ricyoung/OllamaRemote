@@ -9,6 +9,7 @@ public struct SettingsView: View {
     @AppStorage("diagnosticsUnlocked") private var diagnosticsUnlocked = false
     @State private var versionTapCount = 0
     @State private var showModelPicker = false
+    @State private var showAddServer = false
 
     public init() {}
 
@@ -16,33 +17,6 @@ public struct SettingsView: View {
         @Bindable var state = appState
 
         List {
-            Section {
-                NavigationLink {
-                    StatsView()
-                } label: {
-                    HStack {
-                        Image(systemName: "chart.bar.fill")
-                            .font(.title2)
-                            .foregroundStyle(.orange.gradient)
-                            .frame(width: 32)
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Your Stats")
-                                .font(.headline)
-                            Text("\(StatsService.shared.currentStreak) day streak")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-
-                        Spacer()
-
-                        Image(systemName: "flame.fill")
-                            .foregroundStyle(.orange)
-                    }
-                    .padding(.vertical, 4)
-                }
-            }
-
             Section {
                 Button {
                     showModelPicker = true
@@ -56,13 +30,13 @@ public struct SettingsView: View {
                 ModelPickerView()
             }
 
-            Section("Providers") {
+            Section {
                 ForEach(appState.providerConfigurations) { config in
                     NavigationLink {
-                        ProviderSettingsView(configuration: config)
+                        providerDestination(for: config)
                     } label: {
                         HStack {
-                            Image(systemName: config.type.iconName)
+                            Image(systemName: config.iconName)
                                 .foregroundStyle(config.isEnabled ? .primary : .secondary)
                             Text(config.displayName)
                             Spacer()
@@ -74,6 +48,20 @@ public struct SettingsView: View {
                         }
                     }
                 }
+
+                Button {
+                    showAddServer = true
+                } label: {
+                    Label("Add Server…", systemImage: "plus.circle")
+                }
+                .accessibilityIdentifier("addServerButton")
+            } header: {
+                Text("Providers")
+            } footer: {
+                Text("Add LM Studio, llama.cpp, vLLM, a hosted service like Groq, or your own OpenAI-compatible server.")
+            }
+            .sheet(isPresented: $showAddServer) {
+                AddServerView()
             }
 
             Section {
@@ -187,6 +175,35 @@ public struct SettingsView: View {
                     }
                 }
                 .disabled(conversations.isEmpty)
+            }
+
+            // Stats sit below setup and preferences: getting a model working
+            // matters more than the streak (design review).
+            Section {
+                NavigationLink {
+                    StatsView()
+                } label: {
+                    HStack {
+                        Image(systemName: "chart.bar.fill")
+                            .font(.title2)
+                            .foregroundStyle(.orange.gradient)
+                            .frame(width: 32)
+
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Your Stats")
+                                .font(.headline)
+                            Text("\(StatsService.shared.currentStreak) day streak")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+
+                        Spacer()
+
+                        Image(systemName: "flame.fill")
+                            .foregroundStyle(.orange)
+                    }
+                    .padding(.vertical, 4)
+                }
             }
 
             Section("Support") {
@@ -416,6 +433,16 @@ public struct SettingsView: View {
         case 1: return "A⁺¹"
         case 2: return "A⁺²"
         default: return "A"
+        }
+    }
+
+    /// Custom servers open their own form; built-in providers their settings.
+    @ViewBuilder
+    private func providerDestination(for config: AnyProviderConfiguration) -> some View {
+        if case .custom(let server) = config {
+            ServerFormView(mode: .edit(server), draft: .from(server: server))
+        } else {
+            ProviderSettingsView(configuration: config)
         }
     }
 

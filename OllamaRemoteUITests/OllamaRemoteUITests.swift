@@ -106,6 +106,100 @@ final class OllamaRemoteUITests: XCTestCase {
         attachScreenshot(named: "local_ollama_models_loaded")
     }
 
+    /// Chats with a thinking model on the Mac's Ollama (mimo-v2.6 streams a `thinking`
+    /// field first). Needs Ollama running at localhost:11434 with that model pulled.
+    @MainActor
+    func testThinkingModelChatOnLocalOllama() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        let chooseModelDone = app.buttons["Done"].firstMatch
+        if chooseModelDone.waitForExistence(timeout: 4) {
+            chooseModelDone.tap()
+        }
+
+        let settingsButton = app.buttons["Settings"].firstMatch
+        XCTAssertTrue(settingsButton.waitForExistence(timeout: 6), "Settings button not found")
+        settingsButton.tap()
+
+        let localRow = app.staticTexts["Local Ollama"].firstMatch
+        XCTAssertTrue(localRow.waitForExistence(timeout: 6), "Local Ollama row not found")
+        localRow.tap()
+
+        let loadButton = app.buttons["Load Models"].firstMatch
+        scrollUntilHittable(loadButton, in: app)
+        loadButton.tap()
+        sleep(3)
+        attachHierarchy(app, named: "1_models_loaded")
+
+        let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Default Model'")).firstMatch
+        scrollUntilHittable(picker, in: app)
+        picker.tap()
+        sleep(1)
+        attachHierarchy(app, named: "2_picker_open")
+        let mimo = app.buttons["mimo-v2.6:latest"].firstMatch
+        XCTAssertTrue(mimo.waitForExistence(timeout: 5), "mimo-v2.6 not offered")
+        mimo.tap()
+        app.navigationBars.buttons["Save"].firstMatch.tap()
+        sleep(1)
+        attachHierarchy(app, named: "3_saved")
+
+        app.navigationBars["Settings"].buttons["Done"].firstMatch.tap()
+        let chooser = app.buttons["Choose a model"].firstMatch
+        XCTAssertTrue(chooser.waitForExistence(timeout: 5), "Choose a model button not found")
+        chooser.tap()
+        sleep(2)
+        attachHierarchy(app, named: "4_chooser")
+        app.buttons["Done"].firstMatch.tap()
+
+        let add = app.buttons["Add"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "Add button not found")
+        add.tap()
+        sleep(2)
+        attachHierarchy(app, named: "5_new_chat")
+
+        // The chat's own title must own the bar, not the inspector's "Details".
+        XCTAssertFalse(app.navigationBars.staticTexts["Details"].exists, "Inspector title leaked into the chat bar")
+
+        // iPhone only: the compact header's title menu lists providers, then models.
+        let titleMenu = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'New Chat, '")).firstMatch
+        guard titleMenu.waitForExistence(timeout: 3), UIDevice.current.userInterfaceIdiom == .phone else { return }
+        titleMenu.tap()
+        sleep(1)
+        attachHierarchy(app, named: "6_title_menu")
+        app.buttons["Local Ollama"].firstMatch.tap()
+        sleep(2)
+        attachHierarchy(app, named: "7_local_ollama")
+
+        let message = app.textFields["Message"].firstMatch.exists
+            ? app.textFields["Message"].firstMatch
+            : app.textViews["Message"].firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout: 5), "Message field not found")
+        message.tap()
+        message.typeText("In one sentence, why is the sky blue?")
+        app.buttons["Up"].firstMatch.tap()
+
+        sleep(3)
+        attachHierarchy(app, named: "8_thinking")
+        let reasoning = app.staticTexts["Reasoning"].firstMatch
+        _ = reasoning.waitForExistence(timeout: 120)
+        sleep(5)
+        attachHierarchy(app, named: "9_answered")
+        let followUps = app.staticTexts["Follow-up questions"].firstMatch
+        let gotFollowUps = followUps.waitForExistence(timeout: 120)
+        attachHierarchy(app, named: "10_follow_ups")
+        XCTAssertTrue(reasoning.exists, "Thinking model reply never showed the Reasoning disclosure")
+        XCTAssertTrue(gotFollowUps, "Follow-up questions never appeared")
+    }
+
+    private func attachHierarchy(_ app: XCUIApplication, named name: String) {
+        attachScreenshot(named: name)
+        let attachment = XCTAttachment(string: app.debugDescription)
+        attachment.name = name + "_tree"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
     private func scrollUntilHittable(_ element: XCUIElement, in app: XCUIApplication) {
         var attempts = 0
         while !(element.exists && element.isHittable) && attempts < 6 {

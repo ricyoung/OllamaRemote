@@ -12,6 +12,7 @@ public struct ConversationListView: View {
     @State private var conversationToRename: Conversation?
     @State private var renameText = ""
     @FocusState private var isQuickInputFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showModelPicker = false
     @State private var showSettings = false
     @AppStorage("hasSeenModelPicker") private var hasSeenModelPicker = false
@@ -75,6 +76,9 @@ public struct ConversationListView: View {
         }
         .navigationTitle("Conversations")
         .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search conversations")
+        // On iPhone the search field sat at the bottom right under "Ask anything"
+        // and looked like a second input; show it as a search button instead.
+        .searchToolbarBehavior(.minimize)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -82,6 +86,7 @@ public struct ConversationListView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
+                .accessibilityLabel("New chat")
                 .keyboardShortcut("n", modifiers: .command)
             }
 
@@ -166,7 +171,8 @@ public struct ConversationListView: View {
                 ZStack(alignment: .leading) {
                     // Custom placeholder with animated rainbow gradient
                     if quickMessage.isEmpty {
-                        TimelineView(.animation(minimumInterval: 0.05)) { timeline in
+                        // Hold the gradient still when Reduce Motion is on.
+                        TimelineView(.animation(minimumInterval: 0.05, paused: reduceMotion)) { timeline in
                             let phase = timeline.date.timeIntervalSince1970.truncatingRemainder(dividingBy: 6) / 6
 
                             Text("Ask anything...")
@@ -191,6 +197,8 @@ public struct ConversationListView: View {
 
                     TextField("", text: $quickMessage, axis: .vertical)
                         .textFieldStyle(.plain)
+                        // The visible placeholder is a custom view, so name the field for VoiceOver.
+                        .accessibilityLabel("Ask anything")
                         .lineLimit(1...4)
                         .focused($isQuickInputFocused)
                         .padding(.horizontal, 16)
@@ -225,6 +233,7 @@ public struct ConversationListView: View {
                         )
                 }
                 .disabled(quickMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityLabel("Start chat")
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
@@ -249,6 +258,11 @@ public struct ConversationListView: View {
     }
 
     private func createNewConversation() {
+        // Reuse an untouched chat instead of stacking up empty "New Chat" rows.
+        if let empty = conversations.first(where: { $0.messages.isEmpty }) {
+            appState.selectedConversation = empty
+            return
+        }
         let providerType = appState.activeProvider?.type ?? .localOllama
         let conversation = Conversation(
             title: "New Chat",
@@ -274,12 +288,18 @@ public struct ConversationListView: View {
     }
 
     private func cleanupOldConversations() {
+        // Chats that were opened but never used only clutter the list.
+        for conversation in conversations
+        where conversation.messages.isEmpty && conversation.id != appState.selectedConversation?.id {
+            deleteConversation(conversation)
+        }
+
         let days = appState.autoDeleteDays
         guard days > 0 else { return } // 0 means never delete
 
         let cutoffDate = Calendar.current.date(byAdding: .day, value: -days, to: Date()) ?? Date()
 
-        for conversation in conversations {
+        for conversation in conversations where !conversation.isDeleted {
             if conversation.updatedAt < cutoffDate {
                 deleteConversation(conversation)
             }

@@ -21,11 +21,24 @@ public struct MessageView: View {
                         .font(.title2)
                         .foregroundStyle(.tint)
                         .symbolRenderingMode(.hierarchical)
+                        // Read as who is speaking, not the symbol name "CPU".
+                        .accessibilityLabel("Assistant")
                 }
 
                 VStack(alignment: message.role == .user ? .trailing : .leading, spacing: 4) {
+                    if let reasoning = message.reasoning, !reasoning.isEmpty {
+                        // Thinking models can reason for minutes before the first
+                        // word of the answer; show that instead of bare dots.
+                        ReasoningView(
+                            reasoning: reasoning,
+                            isThinking: message.isStreaming && message.content.isEmpty
+                        )
+                    }
+
                     if message.isStreaming && message.content.isEmpty {
-                        TypingIndicatorView()
+                        if message.reasoning?.isEmpty ?? true {
+                            TypingIndicatorView()
+                        }
                     } else if message.isStreaming {
                         HStack(alignment: .bottom, spacing: 2) {
                             MarkdownTextView(content: message.content)
@@ -38,7 +51,8 @@ public struct MessageView: View {
                     if let model = message.modelUsed, !message.isStreaming {
                         Text(model)
                             .font(.caption2)
-                            .foregroundStyle(.tertiary)
+                            // .tertiary was too faint to read (design review).
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .padding(12)
@@ -86,6 +100,7 @@ public struct MessageView: View {
                         .font(.title2)
                         .foregroundStyle(.tint)
                         .symbolRenderingMode(.hierarchical)
+                        .accessibilityLabel("You")
                 }
             }
             // Entrance animation

@@ -4,5 +4,9 @@
 
 #include "Shared.xcconfig"
 
+// App-only Info.plist additions (ATS local networking for custom servers).
+// Not in Shared.xcconfig, so the test targets keep their own Info.plist.
+INFOPLIST_FILE = OllamaRemote-Info.plist
+
 // No additional release-specific overrides needed
 // All release settings use Xcode project defaults

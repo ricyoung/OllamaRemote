@@ -56,6 +56,39 @@ struct OllamaStreamChunk: Decodable {
     struct OllamaMessage: Decodable {
         let role: String
         let content: String
+        /// Thinking models stream their reasoning here, separate from `content`,
+        /// on Ollama versions that split it out.
+        let thinking: String?
+    }
+}
+
+/// Turns Ollama stream chunks into answer and reasoning text. Handles both the
+/// separate `thinking` field and reasoning inlined in `content` as `<think>` tags.
+struct OllamaStreamSplitter {
+    private var thinkFilter = ThinkTagFilter()
+
+    mutating func split(_ chunk: OllamaStreamChunk) -> StreamChunk {
+        var answer = thinkFilter.consume(chunk.message.content)
+        if chunk.done {
+            answer += thinkFilter.finish()
+        }
+        let reasoning = (chunk.message.thinking ?? "") + thinkFilter.takeReasoning()
+        return StreamChunk(delta: answer, reasoningDelta: reasoning, isFinished: chunk.done)
+    }
+}
+
+/// `GET /api/ps`: models currently loaded in memory.
+struct OllamaRunningModelsResponse: Decodable {
+    let models: [RunningModel]
+
+    struct RunningModel: Decodable {
+        let name: String
+        let model: String?
+    }
+
+    /// Names to match against `/api/tags`, which may use either field.
+    var loadedNames: Set<String> {
+        Set(models.flatMap { [$0.name, $0.model].compactMap { $0 } })
     }
 }
 
@@ -130,6 +163,14 @@ struct OpenAIStreamChunk: Decodable {
 
         struct Delta: Decodable {
             let content: String?
+            /// Reasoning text: OpenRouter sends `reasoning`, some
+            /// OpenAI-compatible servers send `reasoning_content`.
+            let reasoning: String?
+            let reasoning_content: String?
+
+            var reasoningText: String {
+                (reasoning ?? "") + (reasoning_content ?? "")
+            }
         }
     }
 }
@@ -175,9 +216,18 @@ struct OpenRouterModelsResponse: Decodable {
             architecture?.output_modalities?.contains("text") ?? true
         }
 
+        /// True for models that can hold a text chat. Image, audio and video
+        /// generators (e.g. "Nano Banana") list text among their outputs too,
+        /// but fail or cost per image when used for chat.
+        var isChatModel: Bool {
+            guard producesText else { return false }
+            let outputs = Set(architecture?.output_modalities ?? [])
+            return outputs.isDisjoint(with: ["image", "audio", "video"])
+        }
+
         /// The model as a picker entry, or nil when it cannot chat.
         var cloudPick: CloudModelPick? {
-            guard producesText else { return nil }
+            guard isChatModel else { return nil }
             // Prices are USD per token; the picker shows them per million tokens.
             let perMillion = { (price: String?) in price.flatMap(Double.init).map { $0 * 1_000_000 } }
             return CloudModelPick(

@@ -89,6 +89,8 @@ public struct ConversationRowView: View {
                 .shadow(color: .black.opacity(0.2), radius: 1, y: 1)
         }
         .shadow(color: providerColor.opacity(0.3), radius: 8, y: 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(conversation.providerType.displayName)
     }
 
     private var providerGradient: LinearGradient {
@@ -113,20 +115,56 @@ public struct ConversationRowView: View {
             return .orange
         case .openClaw:
             return .mint
+        case .customServer:
+            return .teal
         }
     }
 
     private var relativeTime: String {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .abbreviated
-        return formatter.localizedString(for: conversation.updatedAt, relativeTo: Date())
+        formatter.dateTimeStyle = .named
+        // A chat saved a moment ago can be stamped a few milliseconds ahead of
+        // now, which read "in 0s"; clamp so it reads "now".
+        let now = Date()
+        return formatter.localizedString(for: min(conversation.updatedAt, now), relativeTo: now)
     }
 
     private var lastMessagePreview: String? {
         guard let lastMessage = conversation.sortedMessages.last else { return nil }
-        let content = lastMessage.content.trimmingCharacters(in: .whitespacesAndNewlines)
         let prefix = lastMessage.role == .user ? "You: " : ""
-        let preview = content.replacingOccurrences(of: "\n", with: " ")
-        return prefix + String(preview.prefix(60))
+        return prefix + Self.plainPreview(lastMessage.content)
+    }
+
+    /// One line of plain text from a Markdown reply, for the conversation list.
+    /// Previews used to show raw syntax such as "The **Apple Newton** was a **…".
+    /// Pure text work, so it is nonisolated: callers off the main actor (tests) would
+    /// otherwise trap on the View's inherited main-actor isolation check.
+    nonisolated static func plainPreview(_ markdown: String, limit: Int = 60) -> String {
+        // Only the start is shown, so don't parse a long reply in full: the row
+        // re-renders while that reply streams in.
+        let lines = String(markdown.prefix(limit * 10))
+            .components(separatedBy: .newlines)
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("```") }
+            .map { line in
+                // Block markers the inline parser leaves in place: headings,
+                // bullets, numbered items and quotes.
+                line.replacingOccurrences(
+                    of: #"^\s*(#{1,6}|[-*+]|\d+[.)]|>)\s+"#,
+                    with: "",
+                    options: .regularExpression
+                )
+            }
+        let joined = lines.joined(separator: " ")
+        let options = AttributedString.MarkdownParsingOptions(
+            interpretedSyntax: .inlineOnlyPreservingWhitespace,
+            failurePolicy: .returnPartiallyParsedIfPossible
+        )
+        let plain = (try? AttributedString(markdown: joined, options: options))
+            .map { String($0.characters) } ?? joined
+        let collapsed = plain
+            .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
+        return String(collapsed.prefix(limit))
     }
 }

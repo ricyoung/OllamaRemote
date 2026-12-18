@@ -40,14 +40,19 @@ public struct InspectorView: View {
                     } else if provider.type == .ollamaCloud {
                         LabeledContent("Endpoint", value: "Ollama Cloud")
                     } else if provider.type == .onDevice {
-                        LabeledContent("Endpoint", value: "Neural Engine")
+                        LabeledContent("Endpoint", value: "On this device (MLX)")
+                    } else if case .custom(let server) = provider {
+                        LabeledContent("Endpoint", value: server.baseURL.host() ?? "Custom server")
                     }
                 }
             }
 
             Section("Statistics") {
-                let wordCount = conversation.messages.reduce(0) { $0 + $1.content.split(separator: " ").count }
-                let charCount = conversation.messages.reduce(0) { $0 + $1.content.count }
+                // Skip a reply that is still streaming, so this panel isn't
+                // recounted on every update while it arrives.
+                let settled = conversation.messages.filter { !$0.isStreaming }
+                let wordCount = settled.reduce(0) { $0 + $1.content.split(separator: " ").count }
+                let charCount = settled.reduce(0) { $0 + $1.content.count }
                 let userMessages = conversation.messages.filter { $0.role == .user }.count
                 let assistantMessages = conversation.messages.filter { $0.role == .assistant }.count
 
@@ -77,8 +82,17 @@ public struct InspectorView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Details")
-        .navigationBarTitleDisplayMode(.inline)
+        // A heading, not .navigationTitle: an inspector's navigation title replaces
+        // the chat's title in the shared navigation bar, even while the inspector
+        // is closed and even inside its own NavigationStack.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Text("Details")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(.bar)
+        }
     }
 
     private var providerColor: Color {
@@ -89,6 +103,7 @@ public struct InspectorView: View {
         case .ollamaCloud: return .cyan
         case .openRouter: return .orange
         case .openClaw: return .mint
+        case .customServer: return .teal
         }
     }
 }

@@ -9,8 +9,8 @@
 PRODUCT_NAME = OllamaRemote
 PRODUCT_DISPLAY_NAME = Ollama Remote
 PRODUCT_BUNDLE_IDENTIFIER = com.ollamaremote.app
-MARKETING_VERSION = 2.1
-CURRENT_PROJECT_VERSION = 6
+MARKETING_VERSION = 2.2
+CURRENT_PROJECT_VERSION = 7
 
 // ==========================================
 // Platform Configuration
@@ -24,6 +24,7 @@ TARGETED_DEVICE_FAMILY = 1,2
 // Info PLIST
 // ==========================================
 GENERATE_INFOPLIST_FILE = YES
+INFOPLIST_KEY_NSLocalNetworkUsageDescription = Ollama Remote connects to AI servers on your local network, such as Ollama and LM Studio, and can search the network for them.
 INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationLandscapeRight UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationPortrait
 INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = UIInterfaceOrientationLandscapeRight UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown
 

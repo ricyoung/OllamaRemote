@@ -8,8 +8,17 @@ public struct ChatView: View {
 
     @State private var showShareSheet = false
     @State private var showModelEntryAlert = false
+    @State private var showModelBrowser = false
     @State private var manualModelEntry = ""
     @FocusState private var isInputFocused: Bool
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    /// iPhone and other narrow layouts fold the provider and model pickers into
+    /// the navigation bar title instead of a second header bar (design review:
+    /// the two bars took about a fifth of the screen).
+    private var usesCompactHeader: Bool {
+        horizontalSizeClass == .compact
+    }
 
     public init(conversation: Conversation) {
         self.conversation = conversation
@@ -24,9 +33,11 @@ public struct ChatView: View {
     public var body: some View {
         @Bindable var session = session
         VStack(spacing: 0) {
-            headerBar
+            if !usesCompactHeader {
+                headerBar
 
-            Divider()
+                Divider()
+            }
 
             messagesList
 
@@ -43,17 +54,34 @@ public struct ChatView: View {
         .navigationTitle(conversation.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if usesCompactHeader {
+                ToolbarItem(placement: .principal) {
+                    compactTitleMenu
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     showShareSheet = true
                 } label: {
                     Image(systemName: "square.and.arrow.up")
                 }
+                .accessibilityLabel("Share conversation")
                 .disabled(conversation.messages.isEmpty)
             }
         }
         .sheet(isPresented: $showShareSheet) {
             ShareSheet(items: [exportConversation()])
+        }
+        .sheet(isPresented: $showModelBrowser) {
+            ModelBrowserView(
+                models: appState.availableModels,
+                selectedID: appState.selectedModelId,
+                showsFreeFilter: appState.activeProvider?.type == .openRouter
+            ) { model in
+                if let model {
+                    selectModel(model.id)
+                }
+            }
         }
         .onKeyPress(.escape) {
             if session.isStreaming {
@@ -66,6 +94,12 @@ public struct ChatView: View {
             await appState.loadModels()
             manualModelEntry = appState.selectedModelId ?? ""
             await handlePendingMessage()
+        }
+        .onChange(of: session.isStreaming) { _, isStreaming in
+            // The model that just answered is now in memory (issue #4).
+            if !isStreaming {
+                Task { await appState.refreshLoadedModels() }
+            }
         }
         .onChange(of: appState.activeProvider?.id) { _, _ in
             Task { await appState.loadModels() }
@@ -138,6 +172,81 @@ public struct ChatView: View {
         }
     }
 
+    // MARK: - Provider and model menus
+
+    private func selectModel(_ modelId: String) {
+        appState.selectedModelId = modelId
+        if let providerId = appState.activeProvider?.id {
+            appState.setDefaultModel(modelId, for: providerId)
+        }
+    }
+
+    /// "Provider · model" shown under the chat title on narrow screens.
+    private var compactSubtitle: String {
+        let provider = appState.activeProvider?.displayName ?? "Choose a provider"
+        guard let modelId = appState.selectedModelId else { return provider }
+        let name = appState.availableModels.first { $0.id == modelId }?.name ?? modelId
+        let model = LLMModel.shortName(name)
+        // Apple Intelligence's one model shares the provider's name; don't say it twice.
+        return model == provider ? provider : "\(provider) · \(model)"
+    }
+
+    /// The chat title with the provider and model underneath; tapping it opens
+    /// the provider and model choices.
+    private var compactTitleMenu: some View {
+        Menu {
+            Section("Provider") {
+                ForEach(appState.readyProviders) { config in
+                    Button {
+                        appState.selectProvider(config.id)
+                        if appState.hapticsEnabled {
+                            HapticService.shared.lightTap()
+                        }
+                    } label: {
+                        if config.id == appState.activeProvider?.id {
+                            Label(config.displayName, systemImage: "checkmark")
+                        } else {
+                            Label(config.displayName, systemImage: config.iconName)
+                        }
+                    }
+                }
+            }
+
+            if appState.isLoadingModels {
+                Text("Loading models…")
+            } else if appState.availableModels.isEmpty {
+                Button("Set Model ID…", systemImage: "pencil") {
+                    manualModelEntry = appState.selectedModelId ?? ""
+                    showModelEntryAlert = true
+                }
+            } else {
+                Button("Choose Model…", systemImage: "cube") {
+                    showModelBrowser = true
+                }
+            }
+        } label: {
+            VStack(spacing: 1) {
+                Text(conversation.title)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                HStack(spacing: 3) {
+                    Text(compactSubtitle)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Image(systemName: "chevron.down")
+                        .fontWeight(.semibold)
+                        .imageScale(.small)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: 260)
+        }
+        .accessibilityLabel("\(conversation.title), \(compactSubtitle)")
+        .accessibilityHint("Changes the provider or model")
+    }
+
     @ViewBuilder
     private var headerBar: some View {
         HStack {
@@ -150,69 +259,21 @@ public struct ChatView: View {
                     .scaleEffect(0.8)
             } else if !appState.availableModels.isEmpty {
                 @Bindable var state = appState
-                Menu {
-                    if appState.activeProvider?.type == .openRouter {
-                        let freeModels = appState.availableModels.filter { $0.isFree }
-                        let paidModels = appState.availableModels.filter { !$0.isFree }
-                        if !freeModels.isEmpty {
-                            Section("Free Models") {
-                                ForEach(freeModels) { model in
-                                    Button {
-                                        state.selectedModelId = model.id
-                                        if let providerId = appState.activeProvider?.id {
-                                            appState.setDefaultModel(model.id, for: providerId)
-                                        }
-                                    } label: {
-                                        if model.id == state.selectedModelId {
-                                            Label(model.name, systemImage: "checkmark")
-                                        } else {
-                                            Text(model.name)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if !paidModels.isEmpty {
-                            Section("Paid Models") {
-                                ForEach(paidModels) { model in
-                                    Button {
-                                        state.selectedModelId = model.id
-                                        if let providerId = appState.activeProvider?.id {
-                                            appState.setDefaultModel(model.id, for: providerId)
-                                        }
-                                    } label: {
-                                        if model.id == state.selectedModelId {
-                                            Label(model.name, systemImage: "checkmark")
-                                        } else {
-                                            Text(model.name)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        ForEach(appState.availableModels) { model in
-                            Button {
-                                state.selectedModelId = model.id
-                                if let providerId = appState.activeProvider?.id {
-                                    appState.setDefaultModel(model.id, for: providerId)
-                                }
-                            } label: {
-                                if model.id == state.selectedModelId {
-                                    Label(model.name, systemImage: "checkmark")
-                                } else {
-                                    Text(model.name)
-                                }
-                            }
-                        }
-                    }
+                Button {
+                    showModelBrowser = true
                 } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "cube.fill")
                             .font(.caption)
-                        Text(appState.availableModels.first { $0.id == state.selectedModelId }?.name ?? "Select Model")
+                        let modelName = appState.availableModels.first { $0.id == state.selectedModelId }?.name
+                        Text(modelName.map(LLMModel.shortName) ?? "Select Model")
                             .font(.subheadline)
                             .fontWeight(.medium)
+                            // Long local model names wrapped into a tall bubble that
+                            // pushed the chat down; keep the chip to one line.
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .accessibilityLabel(modelName ?? "Select Model")
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
@@ -230,10 +291,11 @@ public struct ChatView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "cube.fill")
                             .font(.caption)
-                        Text(appState.selectedModelId ?? "Set Model")
+                        Text(appState.selectedModelId.map(LLMModel.shortName) ?? "Set Model")
                             .font(.subheadline)
                             .fontWeight(.medium)
                             .lineLimit(1)
+                            .truncationMode(.middle)
                         Image(systemName: "pencil")
                             .font(.caption2)
                             .foregroundStyle(.secondary)

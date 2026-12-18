@@ -44,8 +44,13 @@ public struct MessageInputView: View {
                     .foregroundStyle(.secondary)
                     .frame(width: 36, height: 36)
                     .background(.ultraThinMaterial, in: Circle())
+                    // 44 pt touch target around the 36 pt circle.
+                    .padding(4)
+                    .contentShape(Rectangle())
             }
             .disabled(isStreaming)
+            .accessibilityLabel("Dictate")
+            .accessibilityHint("Opens the keyboard. Use its microphone key to dictate.")
 
             // Text input
             TextField("Message", text: $text, axis: .vertical)
@@ -111,8 +116,12 @@ public struct MessageInputView: View {
                 .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isStreaming)
                 .scaleEffect(isPressed ? 0.9 : 1.0)
                 .animation(.easeInOut(duration: 0.1), value: isPressed)
+                // 44 pt touch target around the 36 pt circle.
+                .padding(4)
+                .contentShape(Rectangle())
             }
             .disabled(!isStreaming && !canSend)
+            .accessibilityLabel(isStreaming ? "Stop reply" : "Send message")
             .buttonStyle(.plain)
             .hoverEffect(.lift)
             .simultaneousGesture(

@@ -15,6 +15,7 @@ public enum AnyProviderConfiguration: Codable, Identifiable, Sendable {
     case openClaw(OpenClawConfig)
     case onDevice(OnDeviceConfig)
     case appleIntelligence(AppleIntelligenceConfig)
+    case custom(CustomServerConfig)
 
     public var id: UUID {
         switch self {
@@ -24,6 +25,7 @@ public enum AnyProviderConfiguration: Codable, Identifiable, Sendable {
         case .openClaw(let config): config.id
         case .onDevice(let config): config.id
         case .appleIntelligence(let config): config.id
+        case .custom(let config): config.id
         }
     }
 
@@ -35,6 +37,7 @@ public enum AnyProviderConfiguration: Codable, Identifiable, Sendable {
         case .openClaw: .openClaw
         case .onDevice: .onDevice
         case .appleIntelligence: .appleIntelligence
+        case .custom: .customServer
         }
     }
 
@@ -46,6 +49,7 @@ public enum AnyProviderConfiguration: Codable, Identifiable, Sendable {
         case .openClaw(let config): config.displayName
         case .onDevice(let config): config.displayName
         case .appleIntelligence(let config): config.displayName
+        case .custom(let config): config.displayName
         }
     }
 
@@ -57,6 +61,7 @@ public enum AnyProviderConfiguration: Codable, Identifiable, Sendable {
         case .openClaw(let config): config.isEnabled
         case .onDevice(let config): config.isEnabled
         case .appleIntelligence(let config): config.isEnabled
+        case .custom(let config): config.isEnabled
         }
     }
 
@@ -68,7 +73,16 @@ public enum AnyProviderConfiguration: Codable, Identifiable, Sendable {
         case .openClaw(let config): config.baseURL
         case .onDevice(let config): config.baseURL
         case .appleIntelligence(let config): config.baseURL
+        case .custom(let config): config.baseURL
         }
+    }
+
+    /// The icon to show: a custom server's preset symbol, otherwise the type's.
+    public var iconName: String {
+        if case .custom(let server) = self {
+            return server.iconName
+        }
+        return type.iconName
     }
 
     /// A copy with `isEnabled` set.
@@ -80,6 +94,7 @@ public enum AnyProviderConfiguration: Codable, Identifiable, Sendable {
         case .openClaw(var config): config.isEnabled = enabled; return .openClaw(config)
         case .onDevice(var config): config.isEnabled = enabled; return .onDevice(config)
         case .appleIntelligence(var config): config.isEnabled = enabled; return .appleIntelligence(config)
+        case .custom(var config): config.isEnabled = enabled; return .custom(config)
         }
     }
 
@@ -89,6 +104,7 @@ public enum AnyProviderConfiguration: Codable, Identifiable, Sendable {
         case .cloud(let config): config.apiKeyReference
         case .openRouter(let config): config.apiKeyReference
         case .openClaw(let config): config.apiKeyReference
+        case .custom(let config): config.requiresAPIKey ? config.apiKeyReference : nil
         }
     }
 }

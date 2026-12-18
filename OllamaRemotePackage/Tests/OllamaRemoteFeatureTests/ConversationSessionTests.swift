@@ -125,6 +125,49 @@ struct ConversationSessionStreamingTests {
     }
 }
 
+extension ConversationSessionStreamingTests {
+    /// Follow-up questions never appeared because send() returned before the
+    /// reply had streamed, so they were generated against an empty message.
+    @Test("send() returns only after the reply has finished")
+    func sendWaitsForReply() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [ChatStreamMockURLProtocol.self]
+        ChatStreamMockURLProtocol.responseBody = [
+            #"{"model":"m","message":{"role":"assistant","content":"","thinking":"Plan."},"done":false}"#,
+            #"{"model":"m","message":{"role":"assistant","content":"Done"},"done":false}"#,
+            #"{"model":"m","message":{"role":"assistant","content":""},"done":true}"#
+        ].joined(separator: "\n")
+        defer { ChatStreamMockURLProtocol.responseBody = nil }
+
+        let factory = ProviderFactory(httpClient: HTTPClient(configuration: configuration), keychainService: .shared)
+        let session = ConversationSessionStore(providerFactory: factory)
+            .session(for: UUID())
+        let provider = AnyProviderConfiguration.local(LocalOllamaConfig(displayName: "Mock Ollama"))
+
+        let container = try ModelContainer(
+            for: Conversation.self, Message.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let conversation = Conversation(title: "Wait test", providerType: .localOllama)
+        container.mainContext.insert(conversation)
+
+        let completed = await session.chatService.sendMessage(
+            content: "Hi",
+            in: conversation,
+            using: provider,
+            model: "m"
+        ) { _ in }
+
+        // No polling: the reply is already complete when sendMessage returns.
+        let reply = try #require(conversation.sortedMessages.last)
+        #expect(completed)
+        #expect(!session.isStreaming)
+        #expect(!reply.isStreaming)
+        #expect(reply.content == "Done")
+        #expect(reply.reasoning == "Plan.")
+    }
+}
+
 /// Serves one canned NDJSON body for every request.
 private final class ChatStreamMockURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var responseBody: String?

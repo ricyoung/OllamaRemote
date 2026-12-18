@@ -18,6 +18,7 @@ A modern iOS/iPadOS client for interacting with Large Language Models (LLMs) acr
 - **Apple Intelligence** - Use Apple's on-device model on supported devices
 - **OpenClaw** - Connect to an OpenClaw gateway
 - **Choose a Model** - A guided picker that recommends a model for your device and budget
+- **Custom Servers** - Add any OpenAI-compatible server: LM Studio, llama.cpp, vLLM, Jan, Groq, Together, DeepSeek, Mistral, Fireworks, OpenAI, or your own. Connect OpenRouter with one tap, find servers on your Wi-Fi automatically, or paste a key for hosted services.
 
 ### Chat Experience
 - **Streaming Responses** - Real-time token streaming for responsive conversations

@@ -23,15 +23,25 @@ public actor LocalOllamaProvider: LLMProvider {
         let validated = try config.validated()
         let url = validated.baseURL.appendingPathComponent("api/tags")
         let response: OllamaModelsResponse = try await httpClient.get(url: url)
+        let loaded = await loadedModelNames(baseURL: validated.baseURL)
         return response.models.map { model in
             LLMModel(
                 id: model.name,
                 name: model.name,
                 provider: .localOllama,
                 contextLength: nil,
-                isFree: true
+                isFree: true,
+                isLoaded: loaded.map { $0.contains(model.name) }
             )
         }
+    }
+
+    /// Models Ollama has in memory right now (issue #4). Nil when the server
+    /// can't say (older Ollama, or the request fails); that never blocks the list.
+    private func loadedModelNames(baseURL: URL) async -> Set<String>? {
+        let url = baseURL.appendingPathComponent("api/ps")
+        let response: OllamaRunningModelsResponse? = try? await httpClient.get(url: url)
+        return response?.loadedNames
     }
 
     public func chat(request: ChatRequest) async throws -> ChatResponse {
@@ -46,7 +56,7 @@ public actor LocalOllamaProvider: LLMProvider {
         )
         let response: OllamaChatResponse = try await httpClient.post(url: url, body: body)
         return ChatResponse(
-            content: response.message.content,
+            content: ThinkTagFilter.strip(response.message.content),
             finishReason: .stop,
             usage: nil
         )
@@ -66,13 +76,10 @@ public actor LocalOllamaProvider: LLMProvider {
                         maxTokens: request.maxTokens
                     )
 
+                    var splitter = OllamaStreamSplitter()
                     for try await data in await httpClient.streamNDJSON(url: url, body: body) {
                         let decoded = try JSONDecoder().decode(OllamaStreamChunk.self, from: data)
-                        continuation.yield(StreamChunk(
-                            delta: decoded.message.content,
-                            isFinished: decoded.done,
-                            usage: nil
-                        ))
+                        continuation.yield(splitter.split(decoded))
                         if decoded.done {
                             continuation.finish()
                         }
