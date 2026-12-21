@@ -103,6 +103,11 @@ public struct ChatView: View {
         .onChange(of: appState.activeProvider?.id) { _, _ in
             Task { await appState.loadModels() }
             manualModelEntry = appState.selectedModelId ?? ""
+            // A chat with no messages yet belongs to the provider just picked;
+            // otherwise Details kept showing the one it was created with.
+            if conversation.messages.isEmpty, let provider = appState.activeProvider {
+                conversation.record(provider: provider, model: appState.selectedModelId)
+            }
         }
         .alert("Set Model ID", isPresented: $showModelEntryAlert) {
             TextField("Model or agent ID", text: $manualModelEntry)
@@ -182,12 +187,7 @@ public struct ChatView: View {
 
     /// "Provider · model" shown under the chat title.
     private var titleSubtitle: String {
-        let provider = appState.activeProvider?.displayName ?? "Choose a provider"
-        guard let modelId = appState.selectedModelId else { return provider }
-        let name = appState.availableModels.first { $0.id == modelId }?.name ?? modelId
-        let model = LLMModel.shortName(name)
-        // Apple Intelligence's one model shares the provider's name; don't say it twice.
-        return model == provider ? provider : "\(provider) · \(model)"
+        appState.providerAndModelSummary
     }
 
     /// The chat title with the provider and model underneath; tapping it opens

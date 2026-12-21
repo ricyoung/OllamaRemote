@@ -44,6 +44,7 @@ public struct ContentView: View {
             preferredCompactColumn: $preferredCompactColumn
         ) {
             ConversationListView()
+                .environment(\.chatColumnHasStartScreen, horizontalSizeClass == .regular)
                 // Narrower than the system default so the unfolded Duo keeps
                 // more of its width for the chat.
                 .navigationSplitViewColumnWidth(min: 240, ideal: 260, max: 320)
@@ -107,11 +108,7 @@ public struct ContentView: View {
                         .inspectorColumnWidth(min: 280, ideal: 320, max: 400)
                 }
         } else {
-            ContentUnavailableView(
-                "No Conversation Selected",
-                systemImage: "bubble.left.and.bubble.right",
-                description: Text("Select a conversation or create a new one")
-            )
+            NewChatView()
         }
     }
 }
