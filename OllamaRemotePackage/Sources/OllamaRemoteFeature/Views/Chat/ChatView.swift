@@ -13,10 +13,9 @@ public struct ChatView: View {
     @FocusState private var isInputFocused: Bool
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    /// iPhone and other narrow layouts fold the provider and model pickers into
-    /// the navigation bar title instead of a second header bar (design review:
-    /// the two bars took about a fifth of the screen).
-    private var usesCompactHeader: Bool {
+    /// Narrow layouts (iPhone, the Duo's cover screen) show conversation
+    /// details as a sheet, so they get no details button in the bar.
+    private var isNarrow: Bool {
         horizontalSizeClass == .compact
     }
 
@@ -32,13 +31,10 @@ public struct ChatView: View {
 
     public var body: some View {
         @Bindable var session = session
+        // Every width puts the provider and model under the chat title rather
+        // than in a second header bar: the extra bar cost about 50 pt of height,
+        // which hurt most on the unfolded Duo in landscape with the keyboard up.
         VStack(spacing: 0) {
-            if !usesCompactHeader {
-                headerBar
-
-                Divider()
-            }
-
             messagesList
 
             Divider()
@@ -54,9 +50,12 @@ public struct ChatView: View {
         .navigationTitle(conversation.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if usesCompactHeader {
-                ToolbarItem(placement: .principal) {
-                    compactTitleMenu
+            ToolbarItem(placement: .principal) {
+                titleMenu
+            }
+            if !isNarrow {
+                ToolbarItem(placement: .primaryAction) {
+                    inspectorToggle
                 }
             }
             ToolbarItem(placement: .primaryAction) {
@@ -181,8 +180,8 @@ public struct ChatView: View {
         }
     }
 
-    /// "Provider · model" shown under the chat title on narrow screens.
-    private var compactSubtitle: String {
+    /// "Provider · model" shown under the chat title.
+    private var titleSubtitle: String {
         let provider = appState.activeProvider?.displayName ?? "Choose a provider"
         guard let modelId = appState.selectedModelId else { return provider }
         let name = appState.availableModels.first { $0.id == modelId }?.name ?? modelId
@@ -193,7 +192,7 @@ public struct ChatView: View {
 
     /// The chat title with the provider and model underneath; tapping it opens
     /// the provider and model choices.
-    private var compactTitleMenu: some View {
+    private var titleMenu: some View {
         Menu {
             Section("Provider") {
                 ForEach(appState.readyProviders) { config in
@@ -231,7 +230,7 @@ public struct ChatView: View {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 HStack(spacing: 3) {
-                    Text(compactSubtitle)
+                    Text(titleSubtitle)
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Image(systemName: "chevron.down")
@@ -241,100 +240,21 @@ public struct ChatView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
-            .frame(maxWidth: 260)
+            .frame(maxWidth: isNarrow ? 260 : 420)
         }
-        .accessibilityLabel("\(conversation.title), \(compactSubtitle)")
+        .accessibilityLabel("\(conversation.title), \(titleSubtitle)")
         .accessibilityHint("Changes the provider or model")
     }
 
-    @ViewBuilder
-    private var headerBar: some View {
-        HStack {
-            ProviderDropdownView()
-
-            Spacer()
-
-            if appState.isLoadingModels {
-                ProgressView()
-                    .scaleEffect(0.8)
-            } else if !appState.availableModels.isEmpty {
-                @Bindable var state = appState
-                Button {
-                    showModelBrowser = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "cube.fill")
-                            .font(.caption)
-                        let modelName = appState.availableModels.first { $0.id == state.selectedModelId }?.name
-                        Text(modelName.map(LLMModel.shortName) ?? "Select Model")
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                            // Long local model names wrapped into a tall bubble that
-                            // pushed the chat down; keep the chip to one line.
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .accessibilityLabel(modelName ?? "Select Model")
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .hoverEffect(.lift)
-                }
-            } else {
-                Button {
-                    manualModelEntry = appState.selectedModelId ?? ""
-                    showModelEntryAlert = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "cube.fill")
-                            .font(.caption)
-                        Text(appState.selectedModelId.map(LLMModel.shortName) ?? "Set Model")
-                            .font(.subheadline)
-                            .fontWeight(.medium)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        Image(systemName: "pencil")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .hoverEffect(.lift)
-                }
+    private var inspectorToggle: some View {
+        Button {
+            withAnimation {
+                appState.showInspector.toggle()
             }
-
-            // Inspector toggle button
-            Button {
-                withAnimation {
-                    appState.showInspector.toggle()
-                }
-            } label: {
-                Image(systemName: appState.showInspector ? "sidebar.trailing.badge.arrow.right" : "sidebar.trailing")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 36, height: 36)
-                    .background(.ultraThinMaterial, in: Circle())
-                    .hoverEffect(.lift)
-            }
-            .accessibilityLabel(appState.showInspector ? "Hide conversation details" : "Show conversation details")
+        } label: {
+            Image(systemName: appState.showInspector ? "sidebar.trailing.badge.arrow.right" : "sidebar.trailing")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background {
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .overlay {
-                    LinearGradient(
-                        colors: [.clear, .accentColor.opacity(0.03)],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                }
-        }
+        .accessibilityLabel(appState.showInspector ? "Hide conversation details" : "Show conversation details")
     }
 
     @ViewBuilder

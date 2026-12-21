@@ -14,7 +14,8 @@ New
 Improved
 - Clearer errors: when a model fails, the app tells you why (for example, credits needed or model unavailable).
 - Image generators no longer appear in the OpenRouter model list.
-- One clean title bar on iPhone, with the model shown under the chat title.
+- One clean title bar everywhere, with the model shown under the chat title.
+- Better on foldables and iPad: more room for the chat when unfolded or in landscape, conversations stay beside the chat in portrait, and Details no longer squeezes the chat.
 - Follow-up question suggestions now appear after replies.
 - Chat text follows your iPhone's text size, and VoiceOver labels are improved throughout.
 
@@ -38,6 +39,7 @@ Fixed
   - Find on My Network
   - a Groq key by Paste
   - a think model on Local Ollama
+  - unfolded or iPad, portrait and landscape: one title bar, conversations beside the chat, and Details (toolbar button) hides the list below 1100 pt and brings it back when closed
   - the model browser
 
 ## 2.1
