@@ -152,8 +152,8 @@ final class OllamaRemoteUITests: XCTestCase {
         attachHierarchy(app, named: "4_chooser")
         app.buttons["Done"].firstMatch.tap()
 
-        let add = app.buttons["Add"].firstMatch
-        XCTAssertTrue(add.waitForExistence(timeout: 5), "Add button not found")
+        let add = app.buttons["New chat"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "New chat button not found")
         add.tap()
         sleep(2)
         attachHierarchy(app, named: "5_new_chat")
@@ -177,7 +177,7 @@ final class OllamaRemoteUITests: XCTestCase {
         XCTAssertTrue(message.waitForExistence(timeout: 5), "Message field not found")
         message.tap()
         message.typeText("In one sentence, why is the sky blue?")
-        app.buttons["Up"].firstMatch.tap()
+        app.buttons["Send message"].firstMatch.tap()
 
         sleep(3)
         attachHierarchy(app, named: "8_thinking")
@@ -190,6 +190,57 @@ final class OllamaRemoteUITests: XCTestCase {
         attachHierarchy(app, named: "10_follow_ups")
         XCTAssertTrue(reasoning.exists, "Thinking model reply never showed the Reasoning disclosure")
         XCTAssertTrue(gotFollowUps, "Follow-up questions never appeared")
+    }
+
+    /// Wide mode (iPad, unfolded Duo): one title bar with "provider · model" under the
+    /// title, the title menu, and Details taking the list's place when space is short.
+    /// Screenshots both orientations; needs Ollama at localhost:11434 for models.
+    @MainActor
+    func testWideModeLayout() throws {
+        let app = XCUIApplication()
+        app.launch()
+
+        let chooseModelDone = app.buttons["Done"].firstMatch
+        if chooseModelDone.waitForExistence(timeout: 4) {
+            chooseModelDone.tap()
+        }
+
+        for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
+            XCUIDevice.shared.orientation = orientation
+            sleep(2)
+            let tag = orientation == .portrait ? "portrait" : "landscape"
+            attachHierarchy(app, named: "w0_\(tag)_rotated")
+
+            // Once a chat is open, New chat can move into the list's overflow menu;
+            // the open chat is enough for the later passes.
+            let add = app.buttons["New chat"].firstMatch
+            if add.waitForExistence(timeout: 3), add.isHittable {
+                add.tap()
+                sleep(2)
+            }
+            attachHierarchy(app, named: "w1_\(tag)_chat")
+
+            let titleMenu = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'New Chat, '")).firstMatch
+            XCTAssertTrue(titleMenu.waitForExistence(timeout: 5), "Title menu not found (\(tag))")
+            titleMenu.tap()
+            sleep(1)
+            attachHierarchy(app, named: "w2_\(tag)_title_menu")
+            XCTAssertTrue(app.buttons["Local Ollama"].firstMatch.exists, "Provider list missing from title menu (\(tag))")
+            app.buttons["Local Ollama"].firstMatch.tap()
+            sleep(2)
+
+            let showDetails = app.buttons["Show conversation details"].firstMatch
+            if showDetails.waitForExistence(timeout: 3) {
+                showDetails.tap()
+                sleep(2)
+                attachHierarchy(app, named: "w3_\(tag)_details_open")
+                app.buttons["Hide conversation details"].firstMatch.tap()
+                sleep(2)
+                attachHierarchy(app, named: "w4_\(tag)_details_closed")
+            } else {
+                attachHierarchy(app, named: "w3_\(tag)_no_details_button")
+            }
+        }
     }
 
     private func attachHierarchy(_ app: XCUIApplication, named name: String) {
