@@ -103,6 +103,11 @@ public struct ChatView: View {
         .onChange(of: appState.activeProvider?.id) { _, _ in
             Task { await appState.loadModels() }
             manualModelEntry = appState.selectedModelId ?? ""
+            // A chat with no messages yet belongs to the provider just picked;
+            // otherwise Details kept showing the one it was created with.
+            if conversation.messages.isEmpty, let provider = appState.activeProvider {
+                conversation.record(provider: provider, model: appState.selectedModelId)
+            }
         }
         .alert("Set Model ID", isPresented: $showModelEntryAlert) {
             TextField("Model or agent ID", text: $manualModelEntry)

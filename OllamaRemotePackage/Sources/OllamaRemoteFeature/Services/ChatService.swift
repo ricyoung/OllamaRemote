@@ -58,6 +58,7 @@ public final class ChatService {
         let userMessage = Message(content: content, role: .user, conversation: conversation)
         conversation.messages.append(userMessage)
         conversation.updatedAt = Date()
+        conversation.record(provider: configuration, model: model)
 
         let assistantMessage = Message(content: "", role: .assistant, conversation: conversation)
         assistantMessage.isStreaming = true

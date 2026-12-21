@@ -19,6 +19,16 @@ public final class Conversation {
         set { providerTypeRaw = newValue.rawValue }
     }
 
+    /// Records the provider and model the chat now uses, so its icon, Details
+    /// and exports match the provider shown under its title.
+    public func record(provider configuration: AnyProviderConfiguration, model: String?) {
+        providerType = configuration.type
+        providerId = configuration.id
+        if let model {
+            selectedModel = model
+        }
+    }
+
     public var sortedMessages: [Message] {
         messages.sorted { $0.timestamp < $1.timestamp }
     }

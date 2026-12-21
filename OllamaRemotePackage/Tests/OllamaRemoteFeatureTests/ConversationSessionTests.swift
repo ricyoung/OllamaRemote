@@ -166,6 +166,40 @@ extension ConversationSessionStreamingTests {
         #expect(reply.content == "Done")
         #expect(reply.reasoning == "Plan.")
     }
+
+    /// Details showed the provider a chat was created with, even after its
+    /// messages went to another one.
+    @Test("Sending records the provider and model the chat used")
+    func sendRecordsProvider() async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [ChatStreamMockURLProtocol.self]
+        ChatStreamMockURLProtocol.responseBody =
+            #"{"model":"m","message":{"role":"assistant","content":"Hi"},"done":true}"#
+        defer { ChatStreamMockURLProtocol.responseBody = nil }
+
+        let factory = ProviderFactory(httpClient: HTTPClient(configuration: configuration), keychainService: .shared)
+        let session = ConversationSessionStore(providerFactory: factory)
+            .session(for: UUID())
+        let provider = AnyProviderConfiguration.local(LocalOllamaConfig(displayName: "Mock Ollama"))
+
+        let container = try ModelContainer(
+            for: Conversation.self, Message.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let conversation = Conversation(title: "Switched", providerType: .appleIntelligence)
+        container.mainContext.insert(conversation)
+
+        await session.chatService.sendMessage(
+            content: "Hi",
+            in: conversation,
+            using: provider,
+            model: "mimo-v2.6:latest"
+        ) { _ in }
+
+        #expect(conversation.providerType == .localOllama)
+        #expect(conversation.providerId == provider.id)
+        #expect(conversation.selectedModel == "mimo-v2.6:latest")
+    }
 }
 
 /// Serves one canned NDJSON body for every request.
