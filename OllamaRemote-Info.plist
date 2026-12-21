@@ -6,6 +6,9 @@
 -->
 <plist version="1.0">
 <dict>
+	<!-- Only standard HTTPS, so App Store Connect skips the export-compliance question. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<!-- Lets custom servers on .local names use plain http. IP addresses never needed it. -->
 	<key>NSAppTransportSecurity</key>
 	<dict>
