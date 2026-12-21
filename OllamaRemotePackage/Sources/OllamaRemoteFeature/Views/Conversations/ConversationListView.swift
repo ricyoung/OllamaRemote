@@ -106,9 +106,14 @@ public struct ConversationListView: View {
                 .keyboardShortcut(",", modifiers: .command)
             }
 
-            ToolbarItem(placement: .topBarTrailing) {
-                if !conversations.isEmpty {
-                    EditButton()
+            // Beside the chat (unfolded Duo, iPad) the list's bar only fits three
+            // buttons, and Edit pushed New chat into an overflow menu. Swipe and
+            // the long-press menu still delete chats there.
+            if !chatColumnHasStartScreen {
+                ToolbarItem(placement: .topBarTrailing) {
+                    if !conversations.isEmpty {
+                        EditButton()
+                    }
                 }
             }
         }
