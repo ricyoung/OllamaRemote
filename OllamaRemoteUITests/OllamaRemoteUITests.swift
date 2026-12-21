@@ -287,6 +287,75 @@ final class OllamaRemoteUITests: XCTestCase {
         XCTAssertTrue(titleMenu.waitForExistence(timeout: 5), "Sending from the start screen didn't open the chat")
     }
 
+    /// App Store screenshots: onboarding, start screen (wide) or list (narrow),
+    /// the model menu, a real answer and the model setup sheet.
+    /// Needs gemma3:4b in Ollama at localhost:11434. Run on fresh simulators.
+    @MainActor
+    func testAppStoreScreenshots() throws {
+        let app = XCUIApplication()
+        app.launch()
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        if isPad { XCUIDevice.shared.orientation = .landscapeLeft }
+        sleep(3)
+
+        let done = app.buttons["Done"].firstMatch
+        if done.waitForExistence(timeout: 5) {
+            attachScreenshot(named: "01_choose_model")
+            done.tap()
+            sleep(1)
+        }
+
+        // Pick Local Ollama and gemma3:4b from the model button.
+        let chip = app.buttons["modelChip"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 5), "Model button not found")
+        chip.tap()
+        sleep(1)
+        if app.buttons["Local Ollama"].firstMatch.exists {
+            app.buttons["Local Ollama"].firstMatch.tap()
+            sleep(3)
+            chip.tap()
+            sleep(1)
+        }
+        let choose = app.buttons["Choose Model…"].firstMatch
+        XCTAssertTrue(choose.waitForExistence(timeout: 10), "Choose Model missing")
+        choose.tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "Model search missing")
+        search.tap()
+        search.typeText("gemma3")
+        let gemma = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'gemma3:4b'")).firstMatch
+        XCTAssertTrue(gemma.waitForExistence(timeout: 5), "gemma3:4b not offered")
+        gemma.tap()
+        sleep(2)
+
+        attachScreenshot(named: "02_start")
+        chip.tap()
+        sleep(1)
+        attachScreenshot(named: "03_model_menu")
+        app.buttons["Add Models and Servers…"].firstMatch.tap()
+        sleep(3)
+        attachScreenshot(named: "05_model_setup")
+        app.buttons["Done"].firstMatch.tap()
+        sleep(1)
+
+        let label = isPad ? "Message" : "Ask anything"
+        let field = app.textFields[label].firstMatch.exists ? app.textFields[label].firstMatch : app.textViews[label].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "\(label) field not found")
+        field.tap()
+        field.typeText("Give me three quick tips for better sleep.")
+        app.buttons[isPad ? "Send message" : "Start chat"].firstMatch.tap()
+
+        // Wait for the reply to finish streaming.
+        let stop = app.buttons["Stop reply"].firstMatch
+        _ = stop.waitForExistence(timeout: 20)
+        var waited = 0
+        while stop.exists && waited < 180 { sleep(2); waited += 2 }
+        sleep(4)
+        if app.keyboards.firstMatch.exists { app.swipeDown() }
+        sleep(1)
+        attachScreenshot(named: "04_chat")
+    }
+
     private func attachHierarchy(_ app: XCUIApplication, named name: String) {
         attachScreenshot(named: name)
         let attachment = XCTAttachment(string: app.debugDescription)
