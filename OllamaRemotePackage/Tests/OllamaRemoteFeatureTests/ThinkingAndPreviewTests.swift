@@ -131,12 +131,11 @@ struct UpdateThrottleTests {
     func throttles() {
         var throttle = UpdateThrottle(interval: .milliseconds(100))
         let start = ContinuousClock.now
-        #expect(throttle.shouldFire(at: start))
-        #expect(!throttle.shouldFire(at: start.advanced(by: .milliseconds(50))))
-        #expect(!throttle.shouldFire(at: start.advanced(by: .milliseconds(99))))
-        #expect(throttle.shouldFire(at: start.advanced(by: .milliseconds(100))))
-        #expect(!throttle.shouldFire(at: start.advanced(by: .milliseconds(150))))
-        #expect(throttle.shouldFire(at: start.advanced(by: .milliseconds(250))))
+        // #expect can't wrap a mutating call, so record each answer first.
+        let fired = [0, 50, 99, 100, 150, 250].map {
+            throttle.shouldFire(at: start.advanced(by: .milliseconds($0)))
+        }
+        #expect(fired == [true, false, false, true, false, true])
     }
 }
 

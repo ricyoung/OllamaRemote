@@ -39,7 +39,10 @@ struct ProviderFactoryDraftTests {
         let models = try await factory.makeProvider(for: .local(draft)).fetchModels()
 
         #expect(models.map(\.id) == ["llama3:latest", "mimo-v2.6:latest"])
-        #expect(TagsMockURLProtocol.requestedURLs.map(\.absoluteString) == ["http://draft.local:22445/api/tags"])
+        // fetchModels also asks /api/ps which models are loaded; every request must go to the draft host.
+        let requested = TagsMockURLProtocol.requestedURLs.map(\.absoluteString)
+        #expect(requested.contains("http://draft.local:22445/api/tags"))
+        #expect(requested.allSatisfy { $0.hasPrefix("http://draft.local:22445/") })
     }
 
     @Test("Load Models reports a server error instead of an empty list")
