@@ -285,6 +285,8 @@ final class OllamaRemoteUITests: XCTestCase {
         attachHierarchy(app, named: "s1_chat_opened")
         let titleMenu = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Say hello in five words, '")).firstMatch
         XCTAssertTrue(titleMenu.waitForExistence(timeout: 5), "Sending from the start screen didn't open the chat")
+        // With a chat in the list, New chat must still be its own button, not in an overflow menu.
+        XCTAssertTrue(app.buttons["New chat"].firstMatch.isHittable, "New chat is hidden in the list's overflow menu")
     }
 
     /// App Store screenshots: onboarding, start screen (wide) or list (narrow),
