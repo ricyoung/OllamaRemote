@@ -252,7 +252,9 @@ public struct ChatView: View {
                 appState.showInspector.toggle()
             }
         } label: {
-            Image(systemName: appState.showInspector ? "sidebar.trailing.badge.arrow.right" : "sidebar.trailing")
+            // "sidebar.trailing.badge.arrow.right" is not an SF Symbol and drew a blank button.
+            Image(systemName: "sidebar.trailing")
+                .symbolVariant(appState.showInspector ? .fill : .none)
         }
         .accessibilityLabel(appState.showInspector ? "Hide conversation details" : "Show conversation details")
     }
