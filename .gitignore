@@ -25,6 +25,9 @@ DerivedData/
 .build/
 .swiftpm/
 Package.resolved
+# Xcode Cloud disables automatic package resolution and needs the workspace's
+# resolved file committed (builds 25–27 failed without it).
+!OllamaRemote.xcworkspace/xcshareddata/swiftpm/Package.resolved
 Packages/
 
 # CocoaPods
