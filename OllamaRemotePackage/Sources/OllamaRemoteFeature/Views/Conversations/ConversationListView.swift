@@ -15,6 +15,7 @@ public struct ConversationListView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showModelPicker = false
     @State private var showSettings = false
+    @Environment(\.chatColumnHasStartScreen) private var chatColumnHasStartScreen
     @AppStorage("hasSeenModelPicker") private var hasSeenModelPicker = false
 
     private var filteredConversations: [Conversation] {
@@ -63,16 +64,19 @@ public struct ConversationListView: View {
                     ContentUnavailableView {
                         Label("No Conversations", systemImage: "bubble.left.and.bubble.right")
                     } description: {
-                        Text("Type below to start chatting")
+                        Text(chatColumnHasStartScreen
+                             ? "Start a chat on the right"
+                             : "Type below to start chatting")
                     }
                 } else if filteredConversations.isEmpty && !searchText.isEmpty {
                     ContentUnavailableView.search(text: searchText)
                 }
             }
 
-            Divider()
-
-            quickStartInput
+            // When wide, the chat column has a full-size start screen instead.
+            if !chatColumnHasStartScreen {
+                quickStartInput
+            }
         }
         .navigationTitle("Conversations")
         .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search conversations")
@@ -84,7 +88,7 @@ public struct ConversationListView: View {
                 Button {
                     createNewConversation()
                 } label: {
-                    Image(systemName: "plus")
+                    Image(systemName: "square.and.pencil")
                 }
                 .accessibilityLabel("New chat")
                 .keyboardShortcut("n", modifiers: .command)
@@ -100,16 +104,6 @@ public struct ConversationListView: View {
                 }
                 .accessibilityLabel("Settings")
                 .keyboardShortcut(",", modifiers: .command)
-            }
-
-            ToolbarItem(placement: .topBarLeading) {
-                Button {
-                    showModelPicker = true
-                } label: {
-                    Image(systemName: "cpu")
-                }
-                .accessibilityLabel("Choose a model")
-                .keyboardShortcut("m", modifiers: [.command, .shift])
             }
 
             ToolbarItem(placement: .topBarTrailing) {
@@ -164,8 +158,12 @@ public struct ConversationListView: View {
 
     @ViewBuilder
     private var quickStartInput: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             Divider()
+
+            ModelChip()
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
 
             HStack(spacing: 12) {
                 ZStack(alignment: .leading) {
@@ -242,17 +240,7 @@ public struct ConversationListView: View {
     }
 
     private func startQuickConversation() {
-        let content = quickMessage.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !content.isEmpty else { return }
-
-        let providerType = appState.activeProvider?.type ?? .localOllama
-        let conversation = Conversation(
-            title: String(content.prefix(30)),
-            providerType: providerType
-        )
-        modelContext.insert(conversation)
-        appState.selectedConversation = conversation
-        appState.pendingMessage = content
+        guard appState.startConversation(with: quickMessage, in: modelContext) else { return }
         quickMessage = ""
         isQuickInputFocused = false
     }

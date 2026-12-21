@@ -30,7 +30,7 @@ public struct ModelPickerView: View {
         NavigationStack {
             List {
                 Section {
-                    Text("Pick where your AI runs. You can change this any time from the chip icon.")
+                    Text("Pick where your AI runs. You can change this any time from the model button above the message box.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
