@@ -91,6 +91,11 @@ public actor OpenRouterProvider: LLMProvider {
     public func chatStream(request: ChatRequest) -> AsyncThrowingStream<StreamChunk, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
+                // The shared lenient parser: it reads reasoning, strips inline
+                // <think> tags, and turns an error OpenRouter sends mid-stream
+                // (e.g. the upstream provider failed) into a readable error.
+                // Token counts and cost come after the finish reason.
+                var parser = OpenAIStreamParser(waitsForUsage: true)
                 do {
                     let url = config.baseURL.appendingPathComponent("chat/completions")
                     let headers = try await authHeaders()
@@ -103,10 +108,6 @@ public actor OpenRouterProvider: LLMProvider {
                         maxTokens: request.maxTokens
                     )
 
-                    // The shared lenient parser: it reads reasoning, strips inline
-                    // <think> tags, and turns an error OpenRouter sends mid-stream
-                    // (e.g. the upstream provider failed) into a readable error.
-                    var parser = OpenAIStreamParser()
                     for try await line in await httpClient.streamSSE(url: url, body: body, headers: headers) {
                         guard let chunk = try parser.consume(line) else { continue }
                         continuation.yield(chunk)
@@ -119,6 +120,12 @@ public actor OpenRouterProvider: LLMProvider {
                     }
                     continuation.finish()
                 } catch {
+                    // The answer had already ended and only its usage was lost.
+                    if parser.answerIsComplete, let final = parser.endOfStream() {
+                        continuation.yield(final)
+                        continuation.finish()
+                        return
+                    }
                     continuation.finish(throwing: error)
                 }
             }

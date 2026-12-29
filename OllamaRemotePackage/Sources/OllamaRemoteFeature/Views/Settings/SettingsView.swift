@@ -465,7 +465,7 @@ public struct SettingsView: View {
         if appState.autoDeleteDays == 0 {
             return "Conversations will be kept indefinitely."
         } else {
-            return "Conversations older than \(appState.autoDeleteDays) days will be automatically deleted."
+            return "Conversations older than \(appState.autoDeleteDays) days will be automatically deleted. Model Duel questions and answers are removed too, but your scores stay."
         }
     }
 

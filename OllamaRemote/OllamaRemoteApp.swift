@@ -7,7 +7,7 @@ struct OllamaRemoteApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     private let sharedModelContainer: ModelContainer? = {
-        let schema = Schema([Conversation.self, Message.self])
+        let schema = Schema([Conversation.self, Message.self, DuelRecord.self])
         let persistentConfiguration = ModelConfiguration(
             schema: schema,
             isStoredInMemoryOnly: false
@@ -61,6 +61,9 @@ struct OllamaRemoteApp: App {
             let conversations = try context.fetch(FetchDescriptor<Conversation>())
             for conversation in conversations {
                 context.delete(conversation)
+            }
+            for duel in try context.fetch(FetchDescriptor<DuelRecord>()) {
+                context.delete(duel)
             }
             try context.save()
         } catch {

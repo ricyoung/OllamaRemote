@@ -59,6 +59,10 @@ public struct ContentView: View {
         } action: { width in
             windowWidth = width
         }
+        .fullScreenCover(isPresented: Bindable(appState).isDuelPresented) {
+            DuelView(session: appState.duelSession)
+                .environment(appState)
+        }
         .onChange(of: appState.showInspector) { _, isShowing in
             updateListForInspector(isShowing: isShowing)
         }

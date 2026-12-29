@@ -23,6 +23,7 @@ public final class SettingsStore: @unchecked Sendable {
         static let configuredProviderIds = "configuredProviderIds"
         static let systemPrompt = "systemPrompt"
         static let keepScreenOn = "keepScreenOn"
+        static let duelContenders = "duelContenders"
     }
 
     private convenience init() {
@@ -169,6 +170,23 @@ public final class SettingsStore: @unchecked Sendable {
 
     public func saveKeepScreenOn(_ enabled: Bool) {
         defaults.set(enabled, forKey: Keys.keepScreenOn)
+    }
+
+    // MARK: - Model Duel
+
+    /// The last two models picked for a duel, or an empty array.
+    public func loadDuelContenders() -> [DuelContender] {
+        guard let data = defaults.data(forKey: Keys.duelContenders),
+              let contenders = try? decoder.decode([DuelContender].self, from: data) else {
+            return []
+        }
+        return contenders
+    }
+
+    public func saveDuelContenders(_ contenders: [DuelContender]) {
+        if let data = try? encoder.encode(contenders) {
+            defaults.set(data, forKey: Keys.duelContenders)
+        }
     }
 
     // MARK: - Default Model per Provider

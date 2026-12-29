@@ -27,6 +27,11 @@ public final class AppState {
     /// `ChatView`, so a fold or window resize doesn't interrupt a reply.
     public let conversationSessions: ConversationSessionStore
 
+    /// The current Model Duel. Lives here so folding the phone or closing the
+    /// duel screen doesn't restart it.
+    public let duelSession = DuelSession()
+    public var isDuelPresented = false
+
     private let settingsStore: SettingsStore
     private let providerFactory: ProviderFactory
 

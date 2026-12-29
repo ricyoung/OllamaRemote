@@ -38,6 +38,18 @@ public struct ConversationListView: View {
             // Selection drives the split view's detail column, so the open chat
             // is the same whether the window is narrow or wide.
             List(selection: $state.selectedConversation) {
+                if searchText.isEmpty {
+                    Section {
+                        Button {
+                            appState.isDuelPresented = true
+                        } label: {
+                            Label("Model Duel", systemImage: "rectangle.split.2x1")
+                        }
+                        .accessibilityHint("Asks two models the same question")
+                        .accessibilityIdentifier("modelDuel")
+                    }
+                }
+
                 ForEach(filteredConversations) { conversation in
                     NavigationLink(value: conversation) {
                         ConversationRowView(conversation: conversation)
@@ -128,6 +140,7 @@ public struct ConversationListView: View {
         }
         .onAppear {
             cleanupOldConversations()
+            DuelRecord.removeOldText(olderThanDays: appState.autoDeleteDays, in: modelContext)
             StatsService.shared.recordActivity()
         }
         .task {
