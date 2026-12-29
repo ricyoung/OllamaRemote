@@ -108,6 +108,7 @@ struct DuelSetupView: View {
             }
             .contentShape(Rectangle())
         }
+        .tint(Color.primary)
         .accessibilityHint("Changes this model")
     }
 
