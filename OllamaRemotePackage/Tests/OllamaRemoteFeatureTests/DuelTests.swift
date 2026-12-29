@@ -1,4 +1,5 @@
 import Foundation
+import FoundationModels
 import SwiftData
 import Testing
 @testable import OllamaRemoteFeature
@@ -139,6 +140,23 @@ struct DuelSessionTests {
         #expect(session.vote(.a) == nil)
     }
 
+    @Test("Apple's refusals on iOS 26 count as declining, other errors don't")
+    func refusals() {
+        let context = LanguageModelSession.GenerationError.Context(debugDescription: "test")
+        #expect(DuelSession.isRefusal(LanguageModelSession.GenerationError.guardrailViolation(context)))
+        #expect(DuelSession.isRefusal(LanguageModelSession.GenerationError.refusal(.init(transcriptEntries: []), context)))
+        #expect(!DuelSession.isRefusal(LanguageModelSession.GenerationError.rateLimited(context)))
+        #expect(!DuelSession.isRefusal(FakeFailure()))
+    }
+
+    @Test("Apple's refusals on iOS 27 count as declining, other errors don't")
+    @available(iOS 27.0, *)
+    func refusalsOnIOS27() {
+        #expect(DuelSession.isRefusal(LanguageModelError.guardrailViolation(.init(debugDescription: "test"))))
+        #expect(DuelSession.isRefusal(LanguageModelError.refusal(.init(explanation: "no", debugDescription: "test"))))
+        #expect(!DuelSession.isRefusal(LanguageModelError.rateLimited(.init(resetDate: nil, debugDescription: "test"))))
+    }
+
     @Test("An empty answer isn't scored")
     func emptyAnswer() async {
         let session = makeSession()
@@ -150,7 +168,9 @@ struct DuelSessionTests {
 
     @Test("A model that never answers times out")
     func timeout() async {
-        let session = makeSession(timeout: .milliseconds(100))
+        // The timeout covers both sides, and the whole suite shares the main
+        // actor, so the side that does answer needs room to finish.
+        let session = makeSession(timeout: .seconds(5))
         await session.start(apple, against: cloud, swapSides: false) { contender in
             contender == apple ? FakeProvider("Fine") : FakeProvider("", ending: .hang)
         }?.value

@@ -211,6 +211,13 @@ public final class DuelSession {
     }
 
     nonisolated static func isRefusal(_ error: Error) -> Bool {
+        // iOS 27 replaced GenerationError with LanguageModelError.
+        if #available(iOS 27.0, *), let error = error as? LanguageModelError {
+            switch error {
+            case .guardrailViolation, .refusal: return true
+            default: return false
+            }
+        }
         guard let error = error as? LanguageModelSession.GenerationError else { return false }
         switch error {
         case .guardrailViolation, .refusal: return true
