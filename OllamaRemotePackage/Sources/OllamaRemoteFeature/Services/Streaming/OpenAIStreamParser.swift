@@ -16,6 +16,17 @@ struct OpenAIStreamParser {
 
     private var thinkFilter = ThinkTagFilter()
     private var finished = false
+    private let waitsForUsage: Bool
+    /// True once the server has sent a finish reason, so the answer is complete
+    /// even if the usage message after it never arrives.
+    private(set) var answerIsComplete = false
+
+    /// - Parameter waitsForUsage: OpenRouter sends token counts and cost in a
+    ///   message after the finish reason. Pass true to keep reading for it. Leave
+    ///   it false for servers that may hold the connection open and send nothing.
+    init(waitsForUsage: Bool = false) {
+        self.waitsForUsage = waitsForUsage
+    }
 
     /// Feeds one line. Returns a chunk when the line carries text or ends the
     /// stream, and nil for comments, blank lines and other events.
@@ -40,11 +51,17 @@ struct OpenAIStreamParser {
             + thinkFilter.takeReasoning()
 
         if choice?.finish_reason != nil {
+            answerIsComplete = true
+        }
+        let usage = event.usage?.tokenUsage
+        let isLastEvent = waitsForUsage ? usage != nil : choice?.finish_reason != nil
+        if isLastEvent {
             let final = finish()
             return StreamChunk(
                 delta: answer + final.delta,
                 reasoningDelta: reasoning + final.reasoningDelta,
-                isFinished: true
+                isFinished: true,
+                usage: usage
             )
         }
         guard !answer.isEmpty || !reasoning.isEmpty else { return nil }
@@ -90,6 +107,25 @@ struct OpenAIStreamParser {
     private struct Event: Decodable {
         let choices: [Choice]?
         let error: ErrorBody?
+        let usage: Usage?
+
+        struct Usage: Decodable {
+            let prompt_tokens: Int?
+            let completion_tokens: Int?
+            let total_tokens: Int?
+            let cost: Double?
+
+            var tokenUsage: StreamChunk.TokenUsage {
+                let prompt = prompt_tokens ?? 0
+                let completion = completion_tokens ?? 0
+                return StreamChunk.TokenUsage(
+                    promptTokens: prompt,
+                    completionTokens: completion,
+                    totalTokens: total_tokens ?? prompt + completion,
+                    cost: cost
+                )
+            }
+        }
 
         struct Choice: Decodable {
             let delta: Delta?

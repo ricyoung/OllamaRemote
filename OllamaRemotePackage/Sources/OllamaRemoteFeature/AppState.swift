@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import SwiftUI
 
 @Observable
@@ -26,6 +27,11 @@ public final class AppState {
     /// Per-conversation chat state (stream, draft, follow-ups) that outlives
     /// `ChatView`, so a fold or window resize doesn't interrupt a reply.
     public let conversationSessions: ConversationSessionStore
+
+    /// The current Model Duel. Lives here so folding the phone or closing the
+    /// duel screen doesn't restart it.
+    public let duelSession = DuelSession()
+    public var isDuelPresented = false
 
     private let settingsStore: SettingsStore
     private let providerFactory: ProviderFactory
@@ -183,6 +189,28 @@ public final class AppState {
     public func setAutoSaveChats(_ enabled: Bool) {
         autoSaveChats = enabled
         settingsStore.saveAutoSaveChats(enabled)
+    }
+
+    /// Deletes every saved conversation and duel, and stops anything in progress
+    /// so a late answer can't bring one back.
+    func clearHistory(in context: ModelContext) {
+        selectedConversation = nil
+        conversationSessions.removeAllSessions()
+        duelSession.reset(clearingQuestion: true)
+        do {
+            for conversation in try context.fetch(FetchDescriptor<Conversation>()) {
+                context.delete(conversation)
+            }
+            for duel in try context.fetch(FetchDescriptor<DuelRecord>()) {
+                context.delete(duel)
+            }
+            try context.save()
+        } catch {
+            let message = "Clearing history failed: \(error.localizedDescription)"
+            Task {
+                await DiagnosticsStore.shared.record(category: "storage", level: .error, message: message)
+            }
+        }
     }
 
     public func setFontSizeOffset(_ offset: Int) {

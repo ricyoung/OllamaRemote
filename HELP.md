@@ -151,6 +151,16 @@ Any server that speaks the OpenAI chat API can be added. Go to **Settings → Pr
 - `⌘ + N` - New conversation
 - `⌘ + ,` - Open settings
 
+### Model Duel
+
+Ask one question and compare two models' answers.
+
+1. In Conversations, tap **Model Duel**
+2. Type a question and pick two models: Apple Intelligence or any OpenRouter model
+3. Tap **Start Duel**, read both answers, and pick the better one
+
+With **Blind** on, names and speed stay hidden until you vote. The trophy button shows your scoreboard and past duels. Duels that fail are not scored. Paid OpenRouter models are billed to your account, even when Prefer Free Models is on.
+
 ---
 
 ## Troubleshooting

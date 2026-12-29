@@ -5,6 +5,7 @@ public struct SettingsView: View {
     @Environment(AppState.self) private var appState
     @Environment(\.modelContext) private var modelContext
     @Query private var conversations: [Conversation]
+    @Query private var duels: [DuelRecord]
     @State private var showClearConfirmation = false
     @AppStorage("diagnosticsUnlocked") private var diagnosticsUnlocked = false
     @State private var versionTapCount = 0
@@ -170,11 +171,13 @@ public struct SettingsView: View {
                     HStack {
                         Text("Clear All Conversations")
                         Spacer()
-                        Text("\(conversations.count)")
+                        Text("\(conversations.count + duels.count)")
                             .foregroundStyle(.secondary)
                     }
                 }
-                .disabled(conversations.isEmpty)
+                .disabled(conversations.isEmpty && duels.isEmpty)
+            } footer: {
+                Text("Also deletes your Model Duel history and scores.")
             }
 
             // Stats sit below setup and preferences: getting a model working
@@ -409,19 +412,11 @@ public struct SettingsView: View {
             titleVisibility: .visible
         ) {
             Button("Delete All", role: .destructive) {
-                clearAllConversations()
+                appState.clearHistory(in: modelContext)
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This will permanently delete all \(conversations.count) conversations. This action cannot be undone.")
-        }
-    }
-
-    private func clearAllConversations() {
-        appState.selectedConversation = nil
-        appState.conversationSessions.removeAllSessions()
-        for conversation in conversations {
-            modelContext.delete(conversation)
+            Text("This will permanently delete all conversations (\(conversations.count)) and Model Duels (\(duels.count)), including your duel scores. This action cannot be undone.")
         }
     }
 
@@ -465,7 +460,7 @@ public struct SettingsView: View {
         if appState.autoDeleteDays == 0 {
             return "Conversations will be kept indefinitely."
         } else {
-            return "Conversations older than \(appState.autoDeleteDays) days will be automatically deleted."
+            return "Conversations older than \(appState.autoDeleteDays) days will be automatically deleted. Model Duel questions and answers are removed too, but your scores stay."
         }
     }
 
