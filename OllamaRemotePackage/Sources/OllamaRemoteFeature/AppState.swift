@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import SwiftUI
 
 @Observable
@@ -188,6 +189,28 @@ public final class AppState {
     public func setAutoSaveChats(_ enabled: Bool) {
         autoSaveChats = enabled
         settingsStore.saveAutoSaveChats(enabled)
+    }
+
+    /// Deletes every saved conversation and duel, and stops anything in progress
+    /// so a late answer can't bring one back.
+    func clearHistory(in context: ModelContext) {
+        selectedConversation = nil
+        conversationSessions.removeAllSessions()
+        duelSession.reset(clearingQuestion: true)
+        do {
+            for conversation in try context.fetch(FetchDescriptor<Conversation>()) {
+                context.delete(conversation)
+            }
+            for duel in try context.fetch(FetchDescriptor<DuelRecord>()) {
+                context.delete(duel)
+            }
+            try context.save()
+        } catch {
+            let message = "Clearing history failed: \(error.localizedDescription)"
+            Task {
+                await DiagnosticsStore.shared.record(category: "storage", level: .error, message: message)
+            }
+        }
     }
 
     public func setFontSizeOffset(_ offset: Int) {

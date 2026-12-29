@@ -265,6 +265,29 @@ struct DuelRecordTests {
         #expect(DuelScoreboard.standings(from: [old, recent]).map(\.duels) == [2, 2])
     }
 
+    @Test("Clear All Conversations deletes duels too and drops the open one")
+    func clearHistory() throws {
+        let suite = "duel-tests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let appState = AppState(settingsStore: SettingsStore(defaults: defaults))
+        let container = try ModelContainer(
+            for: Conversation.self, Message.self, DuelRecord.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let context = container.mainContext
+        context.insert(Conversation(title: "Chat"))
+        context.insert(record(.a))
+        try context.save()
+        appState.duelSession.question = "Private question"
+
+        appState.clearHistory(in: context)
+
+        #expect(try context.fetchCount(FetchDescriptor<Conversation>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<DuelRecord>()) == 0)
+        #expect(appState.duelSession.question.isEmpty)
+    }
+
     @Test("A store made before duels existed opens with its chats intact")
     func upgradesExistingStore() throws {
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
