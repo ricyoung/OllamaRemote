@@ -33,6 +33,22 @@ public final class ChatService {
         return [ChatRequest.ChatMessage(role: "system", content: prompt)] + history
     }
 
+    /// The conversation as sent to a model. Replies that failed or were stopped
+    /// before any text arrived are left out. That can put two user messages in a
+    /// row, which some chat templates reject, so those are joined into one.
+    static func history(from messages: [Message]) -> [ChatRequest.ChatMessage] {
+        var history: [ChatRequest.ChatMessage] = []
+        for message in messages where !message.content.isEmpty {
+            var content = message.content
+            if message.role == .user, let previous = history.last, previous.role == MessageRole.user.rawValue {
+                history.removeLast()
+                content = previous.content + "\n\n" + content
+            }
+            history.append(ChatRequest.ChatMessage(role: message.role.rawValue, content: content))
+        }
+        return history
+    }
+
     nonisolated static func normalizedSystemPrompt(_ systemPrompt: String?) -> String? {
         guard let trimmed = systemPrompt?.trimmingCharacters(in: .whitespacesAndNewlines),
               !trimmed.isEmpty else {
@@ -67,9 +83,9 @@ public final class ChatService {
 
         let provider = providerFactory.provider(for: configuration)
 
-        let history = conversation.sortedMessages
-            .filter { $0.id != assistantMessage.id }
-            .map { ChatRequest.ChatMessage(role: $0.role.rawValue, content: $0.content) }
+        let history = Self.history(
+            from: conversation.sortedMessages.filter { $0.id != assistantMessage.id }
+        )
 
         let request = ChatRequest(
             model: model,
@@ -122,7 +138,7 @@ public final class ChatService {
                 publish()
                 assistantMessage.isStreaming = false
                 if !Task.isCancelled {
-                    assistantMessage.content = "Error: \(error.localizedDescription)"
+                    assistantMessage.errorText = error.localizedDescription
                     self.error = error
                 }
             }

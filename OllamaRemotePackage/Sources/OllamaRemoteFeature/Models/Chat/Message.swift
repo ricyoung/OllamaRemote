@@ -13,6 +13,10 @@ public final class Message {
     /// The model's reasoning, if it thought before answering. Optional so
     /// existing stores migrate without a schema version bump.
     public var reasoning: String?
+    /// Why the reply failed, if it did. Kept apart from `content`, so the text
+    /// that arrived before the failure stays and the error is never sent back
+    /// to the model. Optional so existing stores migrate without a version bump.
+    public var errorText: String?
 
     @Relationship(inverse: \Conversation.messages)
     public var conversation: Conversation?

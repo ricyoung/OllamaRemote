@@ -137,6 +137,9 @@ public struct ChatView: View {
         for message in conversation.sortedMessages {
             let role = message.role == .user ? "**You**" : "**Assistant**"
             export += "\(role):\n\(message.content)\n\n"
+            if let errorText = message.errorText {
+                export += "_Reply failed: \(errorText)_\n\n"
+            }
         }
 
         return export

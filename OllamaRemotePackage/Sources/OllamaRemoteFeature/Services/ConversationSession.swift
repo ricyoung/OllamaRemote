@@ -70,9 +70,7 @@ public final class ConversationSession {
         Keep each question under 50 characters.
         """
 
-        var contextMessages = conversation.sortedMessages.suffix(4).map { message in
-            ChatRequest.ChatMessage(role: message.role.rawValue, content: message.content)
-        }
+        var contextMessages = Array(ChatService.history(from: conversation.sortedMessages).suffix(4))
         contextMessages.append(ChatRequest.ChatMessage(role: "user", content: followUpPrompt))
 
         let request = ChatRequest(model: model, messages: contextMessages, stream: false)

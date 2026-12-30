@@ -62,14 +62,40 @@ struct OllamaStreamChunk: Decodable {
     }
 }
 
+/// The line Ollama sends instead of a chunk when generation fails mid-stream.
+struct OllamaStreamError: Decodable {
+    let error: String
+}
+
 /// Turns Ollama stream chunks into answer and reasoning text. Handles both the
 /// separate `thinking` field and reasoning inlined in `content` as `<think>` tags.
 struct OllamaStreamSplitter {
     private var thinkFilter = ThinkTagFilter()
+    private var finished = false
+
+    /// Reads one line of the stream. Ollama reports a failure partway through a
+    /// reply as `{"error":"…"}`, which is thrown with the server's own words.
+    mutating func consume(_ line: Data) throws -> StreamChunk {
+        let decoder = JSONDecoder()
+        if let failure = try? decoder.decode(OllamaStreamError.self, from: line) {
+            throw OpenAIStreamParser.StreamError.server(failure.error)
+        }
+        return split(try decoder.decode(OllamaStreamChunk.self, from: line))
+    }
+
+    /// Call when the connection closes. Returns the final chunk if the server
+    /// never sent a done message, so held-back text isn't lost.
+    mutating func endOfStream() -> StreamChunk? {
+        guard !finished else { return nil }
+        finished = true
+        let answer = thinkFilter.finish()
+        return StreamChunk(delta: answer, reasoningDelta: thinkFilter.takeReasoning(), isFinished: true)
+    }
 
     mutating func split(_ chunk: OllamaStreamChunk) -> StreamChunk {
         var answer = thinkFilter.consume(chunk.message.content)
         if chunk.done {
+            finished = true
             answer += thinkFilter.finish()
         }
         let reasoning = (chunk.message.thinking ?? "") + thinkFilter.takeReasoning()
