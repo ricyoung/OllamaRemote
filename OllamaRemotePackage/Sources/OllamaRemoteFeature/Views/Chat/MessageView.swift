@@ -44,8 +44,16 @@ public struct MessageView: View {
                             MarkdownTextView(content: message.content)
                             streamingCursor
                         }
-                    } else {
+                    } else if !message.content.isEmpty {
                         MarkdownTextView(content: message.content)
+                    }
+
+                    if let errorText = message.errorText {
+                        Label(errorText, systemImage: "exclamationmark.triangle.fill")
+                            .font(.callout)
+                            .foregroundStyle(.red)
+                            .textSelection(.enabled)
+                            .accessibilityLabel("Reply failed: \(errorText)")
                     }
 
                     if let model = message.modelUsed, !message.isStreaming {

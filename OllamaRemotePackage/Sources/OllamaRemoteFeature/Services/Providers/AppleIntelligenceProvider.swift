@@ -84,8 +84,11 @@ public actor AppleIntelligenceProvider: LLMProvider {
                         session = LanguageModelSession()
                     }
 
-                    // Build the prompt from messages
-                    let prompt = buildPrompt(from: request.messages)
+                    // Build the prompt from the messages that fit the model's context
+                    let prompt = await Self.fittedPrompt(
+                        from: request.messages,
+                        instructions: request.systemPrompt ?? ""
+                    )
 
                     // Stream the response
                     let stream = session.streamResponse(to: prompt)
@@ -143,7 +146,63 @@ public actor AppleIntelligenceProvider: LLMProvider {
         return String(String.UnicodeScalarView(currentScalars.dropFirst(previousScalars.count)))
     }
 
-    private func buildPrompt(from messages: [ChatRequest.ChatMessage]) -> String {
+    /// The conversation as a prompt that leaves a quarter of the model's context
+    /// window for the reply, since prompt and reply share the window.
+    private static func fittedPrompt(
+        from messages: [ChatRequest.ChatMessage],
+        instructions: String
+    ) async -> String {
+        let contextSize = SystemLanguageModel.default.contextSize
+        let limit = contextSize - contextSize / 4 - (await tokenCount(instructions))
+        return await prompt(from: messages, limit: limit, tokenCount: tokenCount)
+    }
+
+    /// Builds the prompt, leaving out the oldest messages when the whole chat is
+    /// over `limit` tokens. What is left starts with a user message, and the
+    /// newest message is always included.
+    static func prompt(
+        from messages: [ChatRequest.ChatMessage],
+        limit: Int,
+        tokenCount: (String) async -> Int
+    ) async -> String {
+        let whole = buildPrompt(from: messages)
+        let starts = messages.indices.filter { messages[$0].role == "user" }
+        guard var low = starts.indices.first, var high = starts.indices.last,
+              await tokenCount(whole) > limit else {
+            return whole
+        }
+        // Binary search for the earliest start that fits: counting tokens for
+        // every possible start would be slow in a long chat.
+        while low < high {
+            let middle = (low + high) / 2
+            let candidate = buildPrompt(from: Array(messages[starts[middle]...]))
+            if await tokenCount(candidate) <= limit {
+                high = middle
+            } else {
+                low = middle + 1
+            }
+        }
+        return buildPrompt(from: Array(messages[starts[low]...]))
+    }
+
+    /// The model's own token count, or an estimate where iOS can't provide one.
+    private static func tokenCount(_ text: String) async -> Int {
+        guard !text.isEmpty else { return 0 }
+        if #available(iOS 26.4, *),
+           let count = try? await SystemLanguageModel.default.tokenCount(for: text) {
+            return count
+        }
+        return estimatedTokenCount(text)
+    }
+
+    /// A deliberately high estimate, from Apple's guidance of 3 to 4 characters
+    /// per token for English and about one for Chinese, Japanese and Korean.
+    static func estimatedTokenCount(_ text: String) -> Int {
+        let ascii = text.unicodeScalars.count(where: \.isASCII)
+        return (ascii + 2) / 3 + (text.unicodeScalars.count - ascii)
+    }
+
+    private static func buildPrompt(from messages: [ChatRequest.ChatMessage]) -> String {
         // Combine user and assistant messages into a conversation
         var prompt = ""
 

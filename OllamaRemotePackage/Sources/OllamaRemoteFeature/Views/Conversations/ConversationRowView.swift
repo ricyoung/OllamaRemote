@@ -132,6 +132,9 @@ public struct ConversationRowView: View {
 
     private var lastMessagePreview: String? {
         guard let lastMessage = conversation.sortedMessages.last else { return nil }
+        if lastMessage.content.isEmpty, let errorText = lastMessage.errorText {
+            return "Reply failed: " + Self.plainPreview(errorText)
+        }
         let prefix = lastMessage.role == .user ? "You: " : ""
         return prefix + Self.plainPreview(lastMessage.content)
     }

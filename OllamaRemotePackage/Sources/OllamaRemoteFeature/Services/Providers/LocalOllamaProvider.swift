@@ -78,12 +78,17 @@ public actor LocalOllamaProvider: LLMProvider {
 
                     var splitter = OllamaStreamSplitter()
                     for try await data in await httpClient.streamNDJSON(url: url, body: body) {
-                        let decoded = try JSONDecoder().decode(OllamaStreamChunk.self, from: data)
-                        continuation.yield(splitter.split(decoded))
-                        if decoded.done {
-                            continuation.finish()
+                        let chunk = try splitter.consume(data)
+                        continuation.yield(chunk)
+                        if chunk.isFinished {
+                            break
                         }
                     }
+                    // The connection closed without a done message: flush held-back text.
+                    if let final = splitter.endOfStream() {
+                        continuation.yield(final)
+                    }
+                    continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
                 }
